@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V8.2 PostgreSQL)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V8.3 PostgreSQL)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
-      --card: #111827;
+      --card: rgba(17, 24, 39, 0.9);
       --card-2: #1f2937;
       --border: #374151;
       --text: #f9fafb;
@@ -27,9 +27,31 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
+      position: relative;
+      min-height: 100vh;
     }
+
+    /* Fondo visible con el logo de la liga en toda la aplicación */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: var(--bg-logo-url);
+      background-repeat: no-repeat;
+      background-position: center 58%;
+      background-size: min(380px, 72vw);
+      opacity: 0.14;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header, nav, main, #loginModal {
+      position: relative;
+      z-index: 1;
+    }
+
     header {
-      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #064e3b 100%);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 27, 75, 0.94) 55%, rgba(6, 78, 59, 0.94) 100%);
       border-bottom: 1px solid var(--border);
       padding: 16px 20px;
       display: flex;
@@ -97,7 +119,7 @@
       display: flex;
       gap: 6px;
       padding: 10px 20px;
-      background: #0f172a;
+      background: rgba(15, 23, 42, 0.95);
       border-bottom: 1px solid var(--border);
       overflow-x: auto;
     }
@@ -136,33 +158,11 @@
       padding: 16px;
       margin-bottom: 16px;
       position: relative;
+      backdrop-filter: blur(2px);
     }
     .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .kpi-val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; color: var(--accent); }
     .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-
-    /* Marca de agua central en la tabla de ranking */
-    .ranking-card { overflow: hidden; }
-    .ranking-watermark {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.07;
-    }
-    .ranking-watermark img {
-      width: 340px;
-      max-width: 75%;
-      height: auto;
-      filter: grayscale(20%);
-    }
-    .ranking-card > *:not(.ranking-watermark) {
-      position: relative;
-      z-index: 1;
-    }
 
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
@@ -172,7 +172,7 @@
       text-align: left;
       white-space: nowrap;
     }
-    th { background: rgba(31, 41, 55, 0.92); color: #d1d5db; font-weight: 700; position: sticky; top: 0; }
+    th { background: rgba(31, 41, 55, 0.94); color: #d1d5db; font-weight: 700; position: sticky; top: 0; }
     tr:hover td { background: rgba(255,255,255,0.04); }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .center { text-align: center; }
@@ -188,6 +188,7 @@
     .tag-lim { background: rgba(245,158,11,0.2); color: #fcd34d; }
     .tag-acomp { background: rgba(239,68,68,0.2); color: #fca5a5; }
     .tag-sorp { background: rgba(168,85,247,0.25); color: #e9d5ff; }
+    .tag-upd { background: rgba(59,130,246,0.22); color: #93c5fd; }
 
     .form-grid {
       display: grid;
@@ -255,7 +256,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V8.2 · PostgreSQL</span>
+        <span class="badge-ver">V8.3 · PostgreSQL</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -274,16 +275,16 @@
   <button data-tab="premios" onclick="switchTab('premios')">🏅 Premios</button>
   <button data-tab="noticias" onclick="switchTab('noticias')">📰 Noticias</button>
 
-  <!-- 5 pestañas exclusivas para Admin -->
+  <!-- 6 pestañas exclusivas para Admin -->
   <button class="admin-inline" data-tab="semanal" onclick="switchTab('semanal')">📅 Control Semanal</button>
   <button class="admin-inline" data-tab="auditoria" onclick="switchTab('auditoria')">🔍 Auditoría Puntos (PLUS)</button>
+  <button class="admin-inline" data-tab="historial" onclick="switchTab('historial')">🕒 Historial Cambios</button>
   <button class="admin-inline" data-tab="jugadores" onclick="switchTab('jugadores')">👥 Jugadores</button>
   <button class="admin-inline" data-tab="reglas" onclick="switchTab('reglas')">⚙️ Reglas y Liga</button>
   <button class="admin-inline" data-tab="conexion" onclick="switchTab('conexion')">☁️ PostgreSQL, Excel y JSON</button>
 </nav>
 
 <main>
-  <!-- Banner si falta Project URL de Supabase -->
   <div id="urlBanner" class="banner-config" style="display:none;">
     <div>
       <strong>⚡ Falta solo la Project URL de Supabase:</strong> Pega la URL de tu proyecto en <strong>☁️ PostgreSQL, Excel y JSON</strong> para sincronizar los datos.
@@ -295,10 +296,7 @@
   <section id="tab-ranking" class="section active">
     <div class="grid-kpi" id="kpiContainer"></div>
 
-    <div class="card ranking-card">
-      <div class="ranking-watermark">
-        <img id="watermarkLogo" src="logo.png" alt="" onerror="applyFallbackLogo(this)" />
-      </div>
+    <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <h2 style="margin:0; font-size:1.1rem;">Tabla General · Rating Dinámico</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -496,6 +494,37 @@
     </div>
   </section>
 
+  <!-- TAB NUEVA: HISTORIAL DE CAMBIOS (TRIGGER POSTGRESQL · ADMIN) -->
+  <section id="tab-historial" class="section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">🕒 Historial de Cambios en Partidos (Trigger PostgreSQL)</h2>
+          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Registro automático de inserciones, ediciones y eliminaciones en <code>public.partidos_historial</code>.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="searchHistorial" placeholder="Buscar partido o detalle..." style="width:220px;" oninput="renderHistorial()" />
+          <button class="btn btn-sec btn-sm" onclick="loadFromSupabase()">🔄 Actualizar</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th class="center">Acción</th>
+              <th class="center">Partido</th>
+              <th>Detalle del Cambio</th>
+              <th>Estado Anterior</th>
+              <th>Estado Nuevo</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistorial"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- TAB 5: PREMIOS -->
   <section id="tab-premios" class="section">
     <div class="card">
@@ -666,7 +695,6 @@
   // ============================================================
   // CONFIGURACIÓN LOGO Y SUPABASE (FIJADA POR DEFECTO)
   // ============================================================
-  // Si subes tu archivo de escudo al repo, pon aquí su nombre (ej: 'logo.png' o 'escudo.jpg')
   const LOGO_SRC = 'logo.png';
 
   const FALLBACK_SHIELD_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
@@ -685,9 +713,14 @@
     </svg>
   `);
 
+  function setBackgroundLogo(url) {
+    document.body.style.setProperty('--bg-logo-url', `url("${url}")`);
+  }
+
   function applyFallbackLogo(img) {
     img.onerror = null;
     img.src = FALLBACK_SHIELD_SVG;
+    setBackgroundLogo(FALLBACK_SHIELD_SVG);
   }
 
   const PRESET_SB_URL = 'https://tnfalnmqbiotppnkjssf.supabase.co';
@@ -713,7 +746,8 @@
     },
     jugadores: [],
     partidos: [],
-    noticias: []
+    noticias: [],
+    historial: []
   };
 
   let computed = {
@@ -724,12 +758,9 @@
     semanasList: []
   };
 
-  // ============================================================
-  // INICIALIZACIÓN
-  // ============================================================
   window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('headerLogo').src = LOGO_SRC;
-    document.getElementById('watermarkLogo').src = LOGO_SRC;
+    setBackgroundLogo(LOGO_SRC);
     document.getElementById('sbUrl').value = DEFAULT_SB_URL;
     document.getElementById('sbKey').value = DEFAULT_SB_KEY;
     updateRoleUI();
@@ -737,7 +768,7 @@
     const cached = localStorage.getItem('pr_plus_cache');
     if (cached) {
       try {
-        state = JSON.parse(cached);
+        state = { ...state, ...JSON.parse(cached) };
         recalculateAll();
         renderAll();
       } catch (e) {}
@@ -795,6 +826,15 @@
       if (partRes.error) throw partRes.error;
       if (notRes.error) throw notRes.error;
 
+      // Lectura opcional de partidos_historial (no rompe si aún no ejecutas el SQL)
+      const histRes = await sbClient
+        .from('partidos_historial')
+        .select('*')
+        .order('id', { ascending: false })
+        .limit(200);
+
+      state.historial = histRes.error ? [] : (histRes.data || []);
+
       if (cfgRes.data) {
         state.reglas = {
           nombre: cfgRes.data.nombre || 'Ranking Sepultureros',
@@ -840,7 +880,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V8.2 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V8.3 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1067,6 +1107,7 @@
     renderSemanalFilter();
     renderSemanal();
     renderAuditoria();
+    renderHistorial();
     renderPremios();
     renderJugadores();
     renderNoticias();
@@ -1235,6 +1276,40 @@
           <td class="center">${a.computa ? '<span class="tag tag-ok">OK</span>' : '<span class="tag tag-acomp">Acomp.</span>'}</td>
         </tr>
       `).join('');
+  }
+
+  function formatMatchSnap(snap) {
+    if (!snap || typeof snap !== 'object') return '-';
+    return `${snap.pareja_a || '?'} vs ${snap.pareja_b || '?'} · Sets ${snap.resultado || '-'} · Jue ${snap.juegos || '-'}`;
+  }
+
+  function renderHistorial() {
+    const q = (document.getElementById('searchHistorial').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyHistorial');
+    if (!state.historial || !state.historial.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Sin registros aún o falta ejecutar el SQL de <code>partidos_historial</code> en Supabase.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = state.historial
+      .filter(h =>
+        (h.resumen || '').toLowerCase().includes(q) ||
+        String(h.partido_numero || '').includes(q.replace('#', ''))
+      )
+      .map(h => {
+        const op = h.operacion || 'INFO';
+        const tagClass = op === 'INSERT' ? 'tag-ok' : (op === 'DELETE' ? 'tag-acomp' : 'tag-upd');
+        const dt = h.cambiado_en ? new Date(h.cambiado_en).toLocaleString('es-CL') : '-';
+        return `
+          <tr>
+            <td>${dt}</td>
+            <td class="center"><span class="tag ${tagClass}">${op}</span></td>
+            <td class="center"><strong>#${h.partido_numero ?? '-'}</strong></td>
+            <td>${h.resumen || '-'}</td>
+            <td>${formatMatchSnap(h.datos_anteriores)}</td>
+            <td>${formatMatchSnap(h.datos_nuevos)}</td>
+          </tr>
+        `;
+      }).join('');
   }
 
   function renderPremios() {
