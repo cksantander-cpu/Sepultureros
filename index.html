@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PadelRank PLUS + · Ranking Sepultureros (V8.0 PostgreSQL)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1f2937;
+      --border: #374151;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --accent-2: #3b82f6;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --plus: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #064e3b 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    .badge-plus {
+      background: linear-gradient(90deg, var(--plus), var(--accent));
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+    .badge-ver {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #e5e7eb;
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .status-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.8rem;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .pill.ok { border-color: var(--accent); color: #6ee7b7; }
+    .pill.err { border-color: var(--danger); color: #fca5a5; }
+    .pill.warn { border-color: var(--warn); color: #fcd34d; }
+
+    nav {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    nav button {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+      font-size: 0.88rem;
+    }
+    nav button:hover { background: var(--card-2); color: var(--text); }
+    nav button.active {
+      background: var(--accent);
+      color: #042f2e;
+      font-weight: 700;
+    }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; color: var(--accent); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: var(--card-2); color: #d1d5db; font-weight: 700; position: sticky; top: 0; }
+    tr:hover td { background: rgba(255,255,255,0.03); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .center { text-align: center; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .tag-ok { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+    .tag-lim { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .tag-acomp { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .tag-sorp { background: rgba(168,85,247,0.25); color: #e9d5ff; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .btn {
+      background: var(--accent);
+      color: #042f2e;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn-sec { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-blue { background: var(--accent-2); color: #fff; }
+    .btn-warn { background: var(--warn); color: #1f2937; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    .admin-only { display: none; }
+    body.is-admin .admin-only { display: block; }
+    body.is-admin .admin-inline { display: inline-block; }
+    .admin-inline { display: none; }
+
+    .banner-config {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .news-card img, .news-card video { width: 100%; border-radius: 8px; max-height: 360px; object-fit: cover; margin-top: 8px; }
+    .news-card iframe { width: 100%; height: 380px; border: none; border-radius: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>🎾 PadelRank · Sepultureros</h1>
+    <span class="badge-plus">PLUS +</span>
+    <span class="badge-ver">V8.0 · PostgreSQL</span>
+  </div>
+  <div class="status-bar">
+    <span id="dbStatus" class="pill warn">⏳ Verificando Supabase...</span>
+    <span id="roleBadge" class="pill">👀 Espectador</span>
+    <button id="btnLoginToggle" class="btn btn-sec btn-sm" onclick="toggleLoginModal()">🔐 Admin</button>
+  </div>
+</header>
+
+<nav id="mainNav">
+  <button class="active" data-tab="ranking" onclick="switchTab('ranking')">🏆 Ranking</button>
+  <button data-tab="partidos" onclick="switchTab('partidos')">🎾 Partidos</button>
+  <button data-tab="semanal" onclick="switchTab('semanal')">📅 Control Semanal</button>
+  <button data-tab="auditoria" onclick="switchTab('auditoria')">🔍 Auditoría Puntos (PLUS)</button>
+  <button data-tab="premios" onclick="switchTab('premios')">🏅 Premios</button>
+  <button data-tab="jugadores" onclick="switchTab('jugadores')">👥 Jugadores</button>
+  <button data-tab="noticias" onclick="switchTab('noticias')">📰 Noticias</button>
+  <button data-tab="reglas" onclick="switchTab('reglas')">⚙️ Reglas y Liga</button>
+  <button data-tab="conexion" onclick="switchTab('conexion')">☁️ PostgreSQL, Excel y JSON</button>
+</nav>
+
+<main>
+  <!-- Banner si falta Project URL de Supabase -->
+  <div id="urlBanner" class="banner-config" style="display:none;">
+    <div>
+      <strong>⚡ Falta solo la Project URL de Supabase:</strong> Ya tenemos cargada tu clave <code>sb_publishable_...</code>. Pega la URL de tu proyecto (ej: <code>https://tu-id.supabase.co</code>) en la pestaña <strong>☁️ PostgreSQL, Excel y JSON</strong> para sincronizar los 36 jugadores y 59 partidos.
+    </div>
+    <button class="btn btn-warn btn-sm" onclick="switchTab('conexion')">Configurar URL ahora</button>
+  </div>
+
+  <!-- TAB 1: RANKING -->
+  <section id="tab-ranking" class="section active">
+    <div class="grid-kpi" id="kpiContainer"></div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0; font-size:1.1rem;">Tabla General · Rating Dinámico</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="searchRanking" placeholder="Buscar jugador..." style="width:200px;" oninput="renderRanking()" />
+          <button class="btn btn-sec btn-sm" onclick="exportExcel()">📥 Exportar Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">Pos</th>
+              <th>Jugador</th>
+              <th class="num">Rating</th>
+              <th class="num">PJ</th>
+              <th class="num">PG</th>
+              <th class="num">PP</th>
+              <th class="num">% Vic</th>
+              <th class="center">2-0</th>
+              <th class="center">2-1</th>
+              <th class="center">1-2</th>
+              <th class="center">0-2</th>
+              <th class="num">Sets +/-</th>
+              <th class="num">Dif Sets</th>
+              <th class="num">Juegos +/-</th>
+              <th class="num">Dif Jue</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyRanking"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PARTIDOS -->
+  <section id="tab-partidos" class="section">
+    <div class="card admin-only">
+      <h2 id="formMatchTitle" style="margin-top:0; font-size:1.05rem;">➕ Registrar Nuevo Partido</h2>
+      <input type="hidden" id="editMatchId" value="" />
+      <div class="form-grid">
+        <div>
+          <label>N° Partido</label>
+          <input type="number" id="mNumero" min="1" />
+        </div>
+        <div>
+          <label>Fecha</label>
+          <input type="date" id="mFecha" />
+        </div>
+        <div>
+          <label>Marcador / Obs (ej: 6-4/6-3)</label>
+          <input type="text" id="mObs" placeholder="6-4/6-3" />
+        </div>
+        <div>
+          <label>¿Walkover (WO)?</label>
+          <select id="mWo">
+            <option value="No">No</option>
+            <option value="Sí">Sí (WO)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label>Equipo A - Jugador 1</label>
+          <select id="mA1"></select>
+        </div>
+        <div>
+          <label>Equipo A - Jugador 2</label>
+          <select id="mA2"></select>
+        </div>
+        <div>
+          <label>Equipo B - Jugador 1</label>
+          <select id="mB1"></select>
+        </div>
+        <div>
+          <label>Equipo B - Jugador 2</label>
+          <select id="mB2"></select>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label>Sets Equipo A</label>
+          <input type="number" id="mSetsA" min="0" max="3" value="2" />
+        </div>
+        <div>
+          <label>Sets Equipo B</label>
+          <input type="number" id="mSetsB" min="0" max="3" value="0" />
+        </div>
+        <div>
+          <label>Juegos Equipo A</label>
+          <input type="number" id="mJuegosA" min="0" max="50" value="12" />
+        </div>
+        <div>
+          <label>Juegos Equipo B</label>
+          <input type="number" id="mJuegosB" min="0" max="50" value="6" />
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" onclick="saveMatch()">💾 Guardar Partido en PostgreSQL</button>
+        <button id="btnCancelEdit" class="btn btn-sec" style="display:none;" onclick="resetMatchForm()">Cancelar Edición</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0; font-size:1.1rem;">Historial de Partidos</h2>
+        <input type="text" id="searchPartidos" placeholder="Filtrar por jugador o fecha..." style="width:230px;" oninput="renderPartidos()" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">#</th>
+              <th>Fecha / Marcador</th>
+              <th>Semana</th>
+              <th>Equipo A</th>
+              <th>Equipo B</th>
+              <th class="center">Sets</th>
+              <th class="center">Juegos</th>
+              <th class="center">Ganador</th>
+              <th class="center">Sorpresa</th>
+              <th>Acompañantes (Límite)</th>
+              <th class="center admin-inline">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyPartidos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CONTROL SEMANAL -->
+  <section id="tab-semanal" class="section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">📅 Control Semanal (Lunes a Domingo)</h2>
+          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Cada jugador puntúa en sus primeros <strong id="lblLimSem">2</strong> partidos válidos de la semana. Desde el siguiente participa como acompañante.</p>
+        </div>
+        <select id="filterSemana" style="width:220px;" onchange="renderSemanal()"></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">Semana</th>
+              <th>Intervalo</th>
+              <th>Jugador</th>
+              <th class="center">Partidos Válidos</th>
+              <th class="center">Total Jugados</th>
+              <th class="num">Pts Semana</th>
+              <th class="center">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tbodySemanal"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: AUDITORÍA DETALLE DE PUNTOS (PLUS) -->
+  <section id="tab-auditoria" class="section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">🔍 Auditoría Detallada de Puntos (Edición PLUS +)</h2>
+          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Traza exacta partido a partido: rating previo, promedio por pareja, ajuste por sorpresa y saldo final.</p>
+        </div>
+        <input type="text" id="searchAuditoria" placeholder="Filtrar jugador o N° partido..." style="width:230px;" oninput="renderAuditoria()" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">Part.</th>
+              <th>Fecha</th>
+              <th class="center">Sem</th>
+              <th>Jugador</th>
+              <th>Compañero</th>
+              <th>Rivales</th>
+              <th class="center">Res.</th>
+              <th class="num">Pts Base</th>
+              <th class="num">Sorpresa</th>
+              <th class="num">Pts Final</th>
+              <th class="num">Rating Prev.</th>
+              <th class="num">Rating Post.</th>
+              <th class="center">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyAuditoria"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: PREMIOS -->
+  <section id="tab-premios" class="section">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">🏅 Premios Automáticos de la Temporada</h2>
+      <div class="grid-kpi" id="premiosGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 6: JUGADORES -->
+  <section id="tab-jugadores" class="section">
+    <div class="card admin-only">
+      <h2 style="margin-top:0; font-size:1.05rem;">➕ Agregar / Actualizar Jugador</h2>
+      <div class="form-grid">
+        <div>
+          <label>Nombre completo</label>
+          <input type="text" id="jNombre" placeholder="Ej: Pedro Pérez" />
+        </div>
+        <div>
+          <label>Categoría</label>
+          <input type="text" id="jCat" value="5ta" />
+        </div>
+        <div>
+          <label>Activo</label>
+          <select id="jActivo">
+            <option value="Sí">Sí</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn" onclick="saveJugador()">💾 Guardar Jugador</button>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">👥 Listado Oficial de Jugadores</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Jugador</th>
+              <th class="center">Categoría</th>
+              <th class="center">Activo</th>
+              <th class="num">Rating Actual</th>
+              <th class="center admin-inline">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyJugadores"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 7: NOTICIAS -->
+  <section id="tab-noticias" class="section">
+    <div class="card admin-only">
+      <h2 style="margin-top:0; font-size:1.05rem;">📰 Publicar Noticia, Foto o Video (TikTok / YouTube / MP4)</h2>
+      <div class="form-grid">
+        <div>
+          <label>Título</label>
+          <input type="text" id="nTitulo" placeholder="Ej: ¡Tremendo batacazo de la fecha!" />
+        </div>
+        <div>
+          <label>URL Multimedia (Foto, TikTok, YouTube o MP4)</label>
+          <input type="text" id="nMedia" placeholder="https://..." />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Descripción / Crónica</label>
+        <textarea id="nTexto" rows="3" placeholder="Cuenta qué pasó en la cancha..."></textarea>
+      </div>
+      <button class="btn" onclick="saveNoticia()">🚀 Publicar en PostgreSQL</button>
+    </div>
+
+    <div class="news-grid" id="newsContainer"></div>
+  </section>
+
+  <!-- TAB 8: REGLAS Y LIGA (PLUS) -->
+  <section id="tab-reglas" class="section">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">⚙️ Reglamento Oficial y Parámetros en PostgreSQL</h2>
+      <p style="font-size:0.85rem; color:var(--muted);">Todos los jugadores parten con <strong>100 puntos</strong>. El orden de desempate es: Puntos → % Victorias → Victorias → Diferencia de Sets → Diferencia de Juegos.</p>
+      <div class="form-grid">
+        <div>
+          <label>Nombre de la Liga</label>
+          <input type="text" id="cfgNombre" />
+        </div>
+        <div>
+          <label>Puntos Victoria 2-0 / WO (Ganador)</label>
+          <input type="number" id="cfgWinBase" />
+        </div>
+        <div>
+          <label>Puntos Derrota 0-2 (Perdedor)</label>
+          <input type="number" id="cfgLossBase" />
+        </div>
+        <div>
+          <label>Ajuste por Victoria Sorpresa (+/-)</label>
+          <input type="number" id="cfgSorpresa" />
+        </div>
+        <div>
+          <label>Límite de Partidos por Semana</label>
+          <input type="number" id="cfgLimite" />
+        </div>
+        <div>
+          <label>Jugador Revelación (Manual)</label>
+          <input type="text" id="cfgRevelacion" placeholder="Nombre del jugador" />
+        </div>
+      </div>
+      <div class="admin-only">
+        <button class="btn" onclick="saveConfig()">💾 Guardar Reglas en liga_config</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 9: POSTGRESQL, EXCEL Y JSON -->
+  <section id="tab-conexion" class="section">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">🐘 Conexión a PostgreSQL (Supabase · Proyecto sepultureros)</h2>
+      <div class="form-grid">
+        <div>
+          <label>Supabase Project URL</label>
+          <input type="text" id="sbUrl" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+        </div>
+        <div>
+          <label>Supabase Publishable / Anon Key</label>
+          <input type="text" id="sbKey" value="sb_publishable_KfCRY6GKnj9CIrPqt3kaMQ_DR3sfVBB" />
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" onclick="connectSupabase(true)">🔌 Conectar y Sincronizar</button>
+        <button class="btn btn-sec" onclick="loadFromSupabase()">🔄 Recargar desde PostgreSQL</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">📦 Respaldos Excel y JSON</h2>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button class="btn btn-blue" onclick="exportExcel()">📥 Descargar Excel Completo (.xlsx)</button>
+        <button class="btn btn-sec" onclick="exportJson()">📤 Exportar Respaldo (.json)</button>
+        <label class="btn btn-warn admin-inline" style="margin:0; cursor:pointer;">
+          ⬆️ Importar .json y subir a PostgreSQL
+          <input type="file" accept=".json" style="display:none;" onchange="importJson(event)" />
+        </label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- MODAL LOGIN -->
+<div id="loginModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; z-index:999;">
+  <div class="card" style="width:100%; max-width:360px; margin:20px;">
+    <h3 style="margin-top:0;">🔐 Acceso Administrador</h3>
+    <div style="margin-bottom:10px;">
+      <label>Usuario</label>
+      <input type="text" id="loginUser" placeholder="cesar o mauro" />
+    </div>
+    <div style="margin-bottom:14px;">
+      <label>Contraseña</label>
+      <input type="password" id="loginPass" placeholder="••••" />
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn btn-sec" onclick="toggleLoginModal()">Cancelar</button>
+      <button class="btn" onclick="doLogin()">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============================================================
+  // ESTADO GLOBAL Y CONFIGURACIÓN SUPABASE
+  // ============================================================
+  const DEFAULT_SB_URL = localStorage.getItem('pr_plus_sb_url') || '';
+  const DEFAULT_SB_KEY = localStorage.getItem('pr_plus_sb_key') || 'sb_publishable_KfCRY6GKnj9CIrPqt3kaMQ_DR3sfVBB';
+
+  let sbClient = null;
+  let isAdmin = sessionStorage.getItem('pr_plus_admin') || '';
+
+  let state = {
+    reglas: {
+      nombre: 'Ranking Sepultureros',
+      winBase: 100,
+      lossBase: 20,
+      sorpresaPts: 30,
+      limiteSemanal: 2,
+      revelacion: ''
+    },
+    jugadores: [],
+    partidos: [],
+    noticias: []
+  };
+
+  let computed = {
+    ranking: [],
+    partidosDetalle: [],
+    auditoria: [],
+    semanal: [],
+    semanasList: []
+  };
+
+  // ============================================================
+  // INICIALIZACIÓN
+  // ============================================================
+  window.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('sbUrl').value = DEFAULT_SB_URL;
+    document.getElementById('sbKey').value = DEFAULT_SB_KEY;
+    updateRoleUI();
+
+    const cached = localStorage.getItem('pr_plus_cache');
+    if (cached) {
+      try {
+        state = JSON.parse(cached);
+        recalculateAll();
+        renderAll();
+      } catch (e) {}
+    }
+
+    if (DEFAULT_SB_URL && DEFAULT_SB_KEY) {
+      await connectSupabase(false);
+    } else {
+      document.getElementById('urlBanner').style.display = 'flex';
+      setStatus('warn', '⚠️ Falta Project URL de Supabase');
+      recalculateAll();
+      renderAll();
+    }
+  });
+
+  function setStatus(type, text) {
+    const el = document.getElementById('dbStatus');
+    el.className = 'pill ' + type;
+    el.textContent = text;
+  }
+
+  async function connectSupabase(manual) {
+    const url = document.getElementById('sbUrl').value.trim();
+    const key = document.getElementById('sbKey').value.trim();
+    if (!url || !key) {
+      if (manual) alert('Ingresa la Project URL y la clave de Supabase.');
+      return;
+    }
+    localStorage.setItem('pr_plus_sb_url', url);
+    localStorage.setItem('pr_plus_sb_key', key);
+    document.getElementById('urlBanner').style.display = 'none';
+
+    try {
+      sbClient = window.supabase.createClient(url, key);
+      await loadFromSupabase();
+    } catch (err) {
+      console.error(err);
+      setStatus('err', '❌ Error al conectar Supabase');
+    }
+  }
+
+  async function loadFromSupabase() {
+    if (!sbClient) return;
+    setStatus('warn', '⏳ Sincronizando PostgreSQL...');
+    try {
+      const [cfgRes, jugRes, partRes, notRes] = await Promise.all([
+        sbClient.from('liga_config').select('*').eq('id', 'liga_2026').maybeSingle(),
+        sbClient.from('jugadores').select('*').order('id', { ascending: true }),
+        sbClient.from('partidos').select('*').order('numero', { ascending: true }),
+        sbClient.from('noticias').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (cfgRes.error) throw cfgRes.error;
+      if (jugRes.error) throw jugRes.error;
+      if (partRes.error) throw partRes.error;
+      if (notRes.error) throw notRes.error;
+
+      if (cfgRes.data) {
+        state.reglas = {
+          nombre: cfgRes.data.nombre || 'Ranking Sepultureros',
+          winBase: Number(cfgRes.data.win_base ?? 100),
+          lossBase: Number(cfgRes.data.loss_base ?? 20),
+          sorpresaPts: Number(cfgRes.data.sorpresa_pts ?? 30),
+          limiteSemanal: Number(cfgRes.data.limite_semanal ?? 2),
+          revelacion: cfgRes.data.revelacion || ''
+        };
+      }
+
+      state.jugadores = (jugRes.data || []).map(j => ({
+        id: j.id,
+        nombre: j.nombre,
+        categoria: j.categoria || '5ta',
+        activo: j.activo || 'Sí'
+      }));
+
+      state.partidos = (partRes.data || []).map(p => ({
+        id: p.id,
+        numero: Number(p.numero),
+        fecha: p.fecha,
+        fechaIso: p.fecha_iso,
+        parejaA: p.pareja_a,
+        parejaB: p.pareja_b,
+        resultado: p.resultado,
+        juegos: p.juegos,
+        ganador: p.ganador,
+        sorpresa: p.sorpresa || 'No',
+        wo: p.wo || 'No',
+        acompanantes: p.acompanantes || ''
+      }));
+
+      state.noticias = (notRes.data || []).map(n => ({
+        id: n.id,
+        titulo: n.titulo,
+        texto: n.texto,
+        mediaType: n.media_type || 'auto',
+        mediaUrl: n.media_url || '',
+        fecha: n.fecha,
+        autor: n.autor || 'Admin'
+      }));
+
+      localStorage.setItem('pr_plus_cache', JSON.stringify(state));
+      setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
+      recalculateAll();
+      renderAll();
+    } catch (err) {
+      console.error(err);
+      setStatus('err', '❌ Error leyendo tablas de Supabase');
+      alert('No se pudo leer Supabase: ' + (err.message || err));
+    }
+  }
+
+  // ============================================================
+  // MOTOR DE CÁLCULO (RATING DINÁMICO + SORPRESA + LÍMITE SEMANAL)
+  // ============================================================
+  function getIsoWeekInfo(dateStr) {
+    const clean = (dateStr || '').slice(0, 10);
+    const parts = clean.split('-').map(Number);
+    if (parts.length !== 3 || isNaN(parts[0])) return { week: 0, year: 2026, interval: '' };
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    const dayNum = d.getUTCDay() || 7;
+    const monday = new Date(d);
+    monday.setUTCDate(d.getUTCDate() - dayNum + 1);
+    const sunday = new Date(monday);
+    sunday.setUTCDate(monday.getUTCDate() + 6);
+
+    const thursday = new Date(d);
+    thursday.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7);
+
+    const fmt = dt => `${String(dt.getUTCDate()).padStart(2,'0')}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${dt.getUTCFullYear()}`;
+    return {
+      week: weekNo,
+      year: thursday.getUTCFullYear(),
+      key: `${thursday.getUTCFullYear()}-W${String(weekNo).padStart(2,'0')}`,
+      interval: `${fmt(monday)} al ${fmt(sunday)}`
+    };
+  }
+
+  function recalculateAll() {
+    const win20 = Number(state.reglas.winBase || 100);
+    const loss02 = Number(state.reglas.lossBase || 20);
+    const win21 = Math.round(win20 * 0.8);
+    const loss12 = Math.round(loss02 * 2);
+    const sorpBonus = Number(state.reglas.sorpresaPts || 30);
+    const limSem = Number(state.reglas.limiteSemanal || 2);
+
+    const statsMap = {};
+    const ensurePlayer = (name) => {
+      const clean = (name || '').trim();
+      if (!clean) return null;
+      if (!statsMap[clean]) {
+        statsMap[clean] = {
+          nombre: clean,
+          rating: 100,
+          pj: 0, pg: 0, pp: 0,
+          g20: 0, g21: 0, p12: 0, p02: 0,
+          setsMas: 0, setsMenos: 0,
+          juegosMas: 0, juegosMenos: 0
+        };
+      }
+      return statsMap[clean];
+    };
+
+    state.jugadores.forEach(j => ensurePlayer(j.nombre));
+
+    // Ordenar cronológicamente por número de partido
+    const orderedMatches = [...state.partidos].sort((a, b) => Number(a.numero) - Number(b.numero));
+
+    const weeklyValidCount = {}; // key: weekKey|player -> count
+    const weeklyStats = {};      // key: weekKey|player -> obj
+    const partidosDetalle = [];
+    const auditoria = [];
+
+    orderedMatches.forEach(m => {
+      const [a1, a2] = (m.parejaA || '').split('/').map(s => s.trim());
+      const [b1, b2] = (m.parejaB || '').split('/').map(s => s.trim());
+      if (!a1 || !a2 || !b1 || !b2) return;
+
+      const pA1 = ensurePlayer(a1);
+      const pA2 = ensurePlayer(a2);
+      const pB1 = ensurePlayer(b1);
+      const pB2 = ensurePlayer(b2);
+
+      const rPrevA1 = pA1.rating;
+      const rPrevA2 = pA2.rating;
+      const rPrevB1 = pB1.rating;
+      const rPrevB2 = pB2.rating;
+
+      const promA = (rPrevA1 + rPrevA2) / 2;
+      const promB = (rPrevB1 + rPrevB2) / 2;
+
+      const [sA, sB] = (m.resultado || '0 - 0').split('-').map(x => parseInt(x.trim(), 10) || 0);
+      const [jA, jB] = (m.juegos || '0 - 0').split('-').map(x => parseInt(x.trim(), 10) || 0);
+      const winA = m.ganador === 'A';
+      const isWO = m.wo === 'Sí';
+      const is20 = isWO || Math.abs(sA - sB) >= 2;
+
+      let baseA = 0, baseB = 0;
+      if (isWO) {
+        baseA = winA ? win20 : 0;
+        baseB = winA ? 0 : win20;
+      } else if (winA) {
+        baseA = is20 ? win20 : win21;
+        baseB = is20 ? loss02 : loss12;
+      } else {
+        baseB = is20 ? win20 : win21;
+        baseA = is20 ? loss02 : loss12;
+      }
+
+      const sorpresa = (winA && promA < promB) || (!winA && promB < promA);
+      const ajA = sorpresa ? (winA ? sorpBonus : -sorpBonus) : 0;
+      const ajB = sorpresa ? (!winA ? sorpBonus : -sorpBonus) : 0;
+
+      const finalPtsA = baseA + ajA;
+      const finalPtsB = baseB + ajB;
+
+      const wk = getIsoWeekInfo(m.fechaIso);
+      const acompList = [];
+
+      const applyPlayer = (pl, team, won, basePts, adjPts, finalPts, rPrev, partner, rivals) => {
+        const wKey = `${wk.key}|${pl.nombre}`;
+        weeklyValidCount[wKey] = weeklyValidCount[wKey] || 0;
+        if (!weeklyStats[wKey]) {
+          weeklyStats[wKey] = {
+            weekKey: wk.key,
+            week: wk.week,
+            interval: wk.interval,
+            jugador: pl.nombre,
+            validos: 0,
+            totales: 0,
+            ptsSemana: 0
+          };
+        }
+        weeklyStats[wKey].totales += 1;
+
+        const computa = weeklyValidCount[wKey] < limSem;
+        let rPost = rPrev;
+
+        if (computa) {
+          weeklyValidCount[wKey] += 1;
+          weeklyStats[wKey].validos += 1;
+          weeklyStats[wKey].ptsSemana += finalPts;
+
+          pl.rating += finalPts;
+          rPost = pl.rating;
+          pl.pj += 1;
+          if (won) {
+            pl.pg += 1;
+            if (is20) pl.g20 += 1; else pl.g21 += 1;
+          } else {
+            pl.pp += 1;
+            if (is20) pl.p02 += 1; else pl.p12 += 1;
+          }
+          pl.setsMas += team === 'A' ? sA : sB;
+          pl.setsMenos += team === 'A' ? sB : sA;
+          pl.juegosMas += team === 'A' ? jA : jB;
+          pl.juegosMenos += team === 'A' ? jB : jA;
+        } else {
+          acompList.push(pl.nombre);
+        }
+
+        auditoria.push({
+          numero: m.numero,
+          fecha: m.fecha,
+          semana: wk.week,
+          jugador: pl.nombre,
+          companero: partner,
+          rivales: rivals,
+          resultado: won ? 'Ganó' : 'Perdió',
+          basePts: computa ? basePts : 0,
+          adjPts: computa ? adjPts : 0,
+          finalPts: computa ? finalPts : 0,
+          rPrev,
+          rPost,
+          computa
+        });
+      };
+
+      applyPlayer(pA1, 'A', winA, baseA, ajA, finalPtsA, rPrevA1, a2, `${b1} / ${b2}`);
+      applyPlayer(pA2, 'A', winA, baseA, ajA, finalPtsA, rPrevA2, a1, `${b1} / ${b2}`);
+      applyPlayer(pB1, 'B', !winA, baseB, ajB, finalPtsB, rPrevB1, b2, `${a1} / ${a2}`);
+      applyPlayer(pB2, 'B', !winA, baseB, ajB, finalPtsB, rPrevB2, b1, `${a1} / ${a2}`);
+
+      partidosDetalle.push({
+        ...m,
+        semana: wk.week,
+        sorpresaCalc: sorpresa ? 'Sí' : 'No',
+        acompCalc: acompList.join(', ')
+      });
+    });
+
+    const ranking = Object.values(statsMap).map(p => ({
+      ...p,
+      pct: p.pj > 0 ? (p.pg / p.pj) : 0,
+      difSets: p.setsMas - p.setsMenos,
+      difJuegos: p.juegosMas - p.juegosMenos
+    })).sort((a, b) =>
+      b.rating - a.rating ||
+      b.pct - a.pct ||
+      b.pg - a.pg ||
+      b.difSets - a.difSets ||
+      b.difJuegos - a.difJuegos
+    );
+
+    const semanasList = [...new Map(
+      Object.values(weeklyStats).map(w => [w.weekKey, { key: w.weekKey, week: w.week, interval: w.interval }])
+    ).values()].sort((a, b) => b.key.localeCompare(a.key));
+
+    computed = {
+      ranking,
+      partidosDetalle: partidosDetalle.reverse(),
+      auditoria: auditoria.reverse(),
+      semanal: Object.values(weeklyStats).sort((a, b) => b.weekKey.localeCompare(a.weekKey) || b.ptsSemana - a.ptsSemana),
+      semanasList
+    };
+  }
+
+  // ============================================================
+  // RENDERIZADO DE INTERFAZ
+  // ============================================================
+  function renderAll() {
+    renderKPIs();
+    renderRanking();
+    renderMatchFormSelects();
+    renderPartidos();
+    renderSemanalFilter();
+    renderSemanal();
+    renderAuditoria();
+    renderPremios();
+    renderJugadores();
+    renderNoticias();
+    renderConfigForm();
+  }
+
+  function renderKPIs() {
+    const r = computed.ranking;
+    const lider = r[0] || { nombre: '-', rating: 100 };
+    const masGano = [...r].sort((a, b) => b.pg - a.pg)[0] || { nombre: '-', pg: 0 };
+    const masJugo = [...r].sort((a, b) => b.pj - a.pj)[0] || { nombre: '-', pj: 0 };
+
+    document.getElementById('kpiContainer').innerHTML = `
+      <div class="card">
+        <div class="kpi-label">Líder del Ranking</div>
+        <div class="kpi-val">${lider.nombre}</div>
+        <div class="kpi-sub">${lider.rating} puntos acumulados</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Partidos Válidos</div>
+        <div class="kpi-val">${state.partidos.length}</div>
+        <div class="kpi-sub">${state.jugadores.length} jugadores inscritos</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Más Victorias</div>
+        <div class="kpi-val">${masGano.nombre}</div>
+        <div class="kpi-sub">${masGano.pg} partidos ganados</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Más Activo</div>
+        <div class="kpi-val">${masJugo.nombre}</div>
+        <div class="kpi-sub">${masJugo.pj} partidos puntuables</div>
+      </div>
+    `;
+  }
+
+  function renderRanking() {
+    const q = (document.getElementById('searchRanking').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyRanking');
+    tbody.innerHTML = computed.ranking
+      .map((p, idx) => ({ ...p, pos: idx + 1 }))
+      .filter(p => p.nombre.toLowerCase().includes(q))
+      .map(p => `
+        <tr>
+          <td class="center"><strong>${p.pos <= 3 ? ['🥇','🥈','🥉'][p.pos-1] : p.pos}</strong></td>
+          <td><strong>${p.nombre}</strong></td>
+          <td class="num"><strong style="color:var(--accent);">${p.rating}</strong></td>
+          <td class="num">${p.pj}</td>
+          <td class="num">${p.pg}</td>
+          <td class="num">${p.pp}</td>
+          <td class="num">${(p.pct * 100).toFixed(1)}%</td>
+          <td class="center">${p.g20}</td>
+          <td class="center">${p.g21}</td>
+          <td class="center">${p.p12}</td>
+          <td class="center">${p.p02}</td>
+          <td class="num">${p.setsMas}/${p.setsMenos}</td>
+          <td class="num">${p.difSets > 0 ? '+' + p.difSets : p.difSets}</td>
+          <td class="num">${p.juegosMas}/${p.juegosMenos}</td>
+          <td class="num">${p.difJuegos > 0 ? '+' + p.difJuegos : p.difJuegos}</td>
+        </tr>
+      `).join('');
+  }
+
+  function renderMatchFormSelects() {
+    const activePlayers = state.jugadores.filter(j => j.activo !== 'No').map(j => j.nombre).sort();
+    const opts = activePlayers.map(n => `<option value="${n}">${n}</option>`).join('');
+    ['mA1', 'mA2', 'mB1', 'mB2'].forEach(id => {
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      sel.innerHTML = opts;
+      if (prev) sel.value = prev;
+    });
+    if (!document.getElementById('editMatchId').value) {
+      const maxNum = state.partidos.reduce((mx, p) => Math.max(mx, Number(p.numero) || 0), 0);
+      document.getElementById('mNumero').value = maxNum + 1;
+      if (!document.getElementById('mFecha').value) {
+        document.getElementById('mFecha').value = new Date().toISOString().slice(0, 10);
+      }
+    }
+  }
+
+  function renderPartidos() {
+    const q = (document.getElementById('searchPartidos').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyPartidos');
+    tbody.innerHTML = computed.partidosDetalle
+      .filter(m =>
+        (m.parejaA || '').toLowerCase().includes(q) ||
+        (m.parejaB || '').toLowerCase().includes(q) ||
+        (m.fecha || '').toLowerCase().includes(q)
+      )
+      .map(m => `
+        <tr>
+          <td class="center"><strong>#${m.numero}</strong></td>
+          <td>${m.fecha}</td>
+          <td class="center">Sem ${m.semana}</td>
+          <td>${m.ganador === 'A' ? '🏆 ' : ''}${m.parejaA}</td>
+          <td>${m.ganador === 'B' ? '🏆 ' : ''}${m.parejaB}</td>
+          <td class="center"><strong>${m.resultado}</strong></td>
+          <td class="center">${m.juegos}</td>
+          <td class="center"><span class="tag tag-ok">Equipo ${m.ganador}</span></td>
+          <td class="center">${m.sorpresaCalc === 'Sí' ? '<span class="tag tag-sorp">⚡ +30</span>' : 'No'}</td>
+          <td>${m.acompCalc ? `<span class="tag tag-acomp">${m.acompCalc}</span>` : '-'}</td>
+          <td class="center admin-inline">
+            <button class="btn btn-warn btn-sm" onclick="editMatch('${m.id}')">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteMatch('${m.id}')">🗑️</button>
+          </td>
+        </tr>
+      `).join('');
+  }
+
+  function renderSemanalFilter() {
+    const sel = document.getElementById('filterSemana');
+    const prev = sel.value;
+    const opts = ['<option value="ALL">Todas las semanas</option>'].concat(
+      computed.semanasList.map(w => `<option value="${w.key}">Semana ${w.week} (${w.interval})</option>`)
+    );
+    sel.innerHTML = opts.join('');
+    if (prev) sel.value = prev;
+    document.getElementById('lblLimSem').textContent = state.reglas.limiteSemanal || 2;
+  }
+
+  function renderSemanal() {
+    const wk = document.getElementById('filterSemana').value || 'ALL';
+    const lim = Number(state.reglas.limiteSemanal || 2);
+    const tbody = document.getElementById('tbodySemanal');
+    tbody.innerHTML = computed.semanal
+      .filter(w => wk === 'ALL' || w.weekKey === wk)
+      .map(w => {
+        let badge = '<span class="tag tag-ok">OK</span>';
+        if (w.totales > lim) badge = '<span class="tag tag-acomp">ACOMPAÑANTE</span>';
+        else if (w.validos === lim) badge = '<span class="tag tag-lim">LÍMITE</span>';
+        return `
+          <tr>
+            <td class="center"><strong>${w.week}</strong></td>
+            <td>${w.interval}</td>
+            <td><strong>${w.jugador}</strong></td>
+            <td class="center">${w.validos} / ${lim}</td>
+            <td class="center">${w.totales}</td>
+            <td class="num">${w.ptsSemana}</td>
+            <td class="center">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+  }
+
+  function renderAuditoria() {
+    const q = (document.getElementById('searchAuditoria').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyAuditoria');
+    tbody.innerHTML = computed.auditoria
+      .filter(a => a.jugador.toLowerCase().includes(q) || String(a.numero) === q.replace('#',''))
+      .slice(0, 300)
+      .map(a => `
+        <tr>
+          <td class="center">#${a.numero}</td>
+          <td>${a.fecha}</td>
+          <td class="center">${a.semana}</td>
+          <td><strong>${a.jugador}</strong></td>
+          <td>${a.companero}</td>
+          <td>${a.rivales}</td>
+          <td class="center">${a.resultado}</td>
+          <td class="num">${a.basePts}</td>
+          <td class="num">${a.adjPts !== 0 ? (a.adjPts > 0 ? '+' + a.adjPts : a.adjPts) : 0}</td>
+          <td class="num"><strong>${a.finalPts}</strong></td>
+          <td class="num">${a.rPrev}</td>
+          <td class="num">${a.rPost}</td>
+          <td class="center">${a.computa ? '<span class="tag tag-ok">OK</span>' : '<span class="tag tag-acomp">Acomp.</span>'}</td>
+        </tr>
+      `).join('');
+  }
+
+  function renderPremios() {
+    const r = computed.ranking;
+    if (!r.length) return;
+    const lider = r[0];
+    const masPJ = [...r].sort((a, b) => b.pj - a.pj)[0];
+    const mejorPct = [...r].filter(x => x.pj >= 1).sort((a, b) => b.pct - a.pct || b.pg - a.pg)[0];
+    const rey20 = [...r].sort((a, b) => b.g20 - a.g20)[0];
+    const nuncaRindio = [...r].sort((a, b) => b.p12 - a.p12)[0];
+
+    const cards = [
+      { t: '👑 Campeón del Ranking', g: lider.nombre, d: `${lider.rating} pts` },
+      { t: '🔥 Más Partidos Jugados', g: masPJ.nombre, d: `${masPJ.pj} partidos` },
+      { t: '🎯 Mejor % Victorias', g: mejorPct.nombre, d: `${(mejorPct.pct * 100).toFixed(1)}% (${mejorPct.pg}/${mejorPct.pj})` },
+      { t: '⚡ Rey del 2-0', g: rey20.nombre, d: `${rey20.g20} victorias 2-0` },
+      { t: '🛡️ Nunca se Rindió', g: nuncaRindio.nombre, d: `${nuncaRindio.p12} derrotas 1-2` },
+      { t: '🌟 Jugador Revelación', g: state.reglas.revelacion || 'Por definir', d: 'Elección Admin' }
+    ];
+
+    document.getElementById('premiosGrid').innerHTML = cards.map(c => `
+      <div class="card">
+        <div class="kpi-label">${c.t}</div>
+        <div class="kpi-val" style="font-size:1.25rem;">${c.g}</div>
+        <div class="kpi-sub">${c.d}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderJugadores() {
+    const ratingMap = Object.fromEntries(computed.ranking.map(r => [r.nombre, r.rating]));
+    document.getElementById('tbodyJugadores').innerHTML = state.jugadores.map(j => `
+      <tr>
+        <td>${j.id}</td>
+        <td><strong>${j.nombre}</strong></td>
+        <td class="center">${j.categoria}</td>
+        <td class="center"><span class="tag ${j.activo === 'Sí' ? 'tag-ok' : 'tag-acomp'}">${j.activo}</span></td>
+        <td class="num">${ratingMap[j.nombre] ?? 100}</td>
+        <td class="center admin-inline">
+          <button class="btn btn-sec btn-sm" onclick="toggleJugadorActivo('${j.id}')">Cambiar Estado</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function buildMediaHtml(url) {
+    if (!url) return '';
+    const u = url.trim();
+    if (u.includes('youtube.com/watch') || u.includes('youtu.be/')) {
+      const vid = u.includes('youtu.be/') ? u.split('youtu.be/')[1].split('?')[0] : new URL(u).searchParams.get('v');
+      return `<iframe src="https://www.youtube.com/embed/${vid}" allowfullscreen></iframe>`;
+    }
+    if (u.includes('tiktok.com')) {
+      const m = u.match(/video\/(\d+)/);
+      if (m) return `<iframe src="https://www.tiktok.com/embed/v2/${m[1]}" allowfullscreen></iframe>`;
+    }
+    if (u.match(/\.(mp4|webm|ogg)(\?.*)?$/i)) {
+      return `<video controls src="${u}"></video>`;
+    }
+    return `<img src="${u}" alt="Media noticia" onerror="this.style.display='none'" />`;
+  }
+
+  function renderNoticias() {
+    const cont = document.getElementById('newsContainer');
+    if (!state.noticias.length) {
+      cont.innerHTML = `<div class="card"><p style="color:var(--muted); margin:0;">Aún no hay noticias publicadas en esta edición PLUS +.</p></div>`;
+      return;
+    }
+    cont.innerHTML = state.noticias.map(n => `
+      <div class="card news-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div>
+            <small style="color:var(--muted);">${n.fecha} · Por ${n.autor}</small>
+            <h3 style="margin:4px 0 8px;">${n.titulo}</h3>
+          </div>
+          <button class="btn btn-danger btn-sm admin-inline" onclick="deleteNoticia('${n.id}')">🗑️</button>
+        </div>
+        <p style="margin:0; white-space:pre-line;">${n.texto}</p>
+        ${buildMediaHtml(n.mediaUrl)}
+      </div>
+    `).join('');
+  }
+
+  function renderConfigForm() {
+    document.getElementById('cfgNombre').value = state.reglas.nombre || 'Ranking Sepultureros';
+    document.getElementById('cfgWinBase').value = state.reglas.winBase ?? 100;
+    document.getElementById('cfgLossBase').value = state.reglas.lossBase ?? 20;
+    document.getElementById('cfgSorpresa').value = state.reglas.sorpresaPts ?? 30;
+    document.getElementById('cfgLimite').value = state.reglas.limiteSemanal ?? 2;
+    document.getElementById('cfgRevelacion').value = state.reglas.revelacion || '';
+  }
+
+  // ============================================================
+  // OPERACIONES CRUD EN POSTGRESQL (SUPABASE)
+  // ============================================================
+  async function saveMatch() {
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    const editId = document.getElementById('editMatchId').value;
+    const numero = parseInt(document.getElementById('mNumero').value, 10);
+    const fechaIso = document.getElementById('mFecha').value;
+    const obs = document.getElementById('mObs').value.trim();
+    const wo = document.getElementById('mWo').value;
+
+    const a1 = document.getElementById('mA1').value;
+    const a2 = document.getElementById('mA2').value;
+    const b1 = document.getElementById('mB1').value;
+    const b2 = document.getElementById('mB2').value;
+
+    if (new Set([a1, a2, b1, b2]).size < 4) {
+      return alert('Los 4 jugadores del partido deben ser distintos.');
+    }
+
+    const sA = parseInt(document.getElementById('mSetsA').value, 10) || 0;
+    const sB = parseInt(document.getElementById('mSetsB').value, 10) || 0;
+    const jA = parseInt(document.getElementById('mJuegosA').value, 10) || 0;
+    const jB = parseInt(document.getElementById('mJuegosB').value, 10) || 0;
+    const ganador = sA >= sB ? 'A' : 'B';
+
+    const id = editId || `part_${numero}`;
+    const fechaStr = obs ? `${fechaIso} (${obs})` : fechaIso;
+
+    const matchObj = {
+      id,
+      numero,
+      fecha: fechaStr,
+      fechaIso,
+      parejaA: `${a1} / ${a2}`,
+      parejaB: `${b1} / ${b2}`,
+      resultado: `${sA} - ${sB}`,
+      juegos: `${jA} - ${jB}`,
+      ganador,
+      sorpresa: 'No',
+      wo,
+      acompanantes: ''
+    };
+
+    if (sbClient) {
+      const { error } = await sbClient.from('partidos').upsert({
+        id: matchObj.id,
+        numero: matchObj.numero,
+        fecha: matchObj.fecha,
+        fecha_iso: matchObj.fechaIso,
+        pareja_a: matchObj.parejaA,
+        pareja_b: matchObj.parejaB,
+        resultado: matchObj.resultado,
+        juegos: matchObj.juegos,
+        ganador: matchObj.ganador,
+        sorpresa: matchObj.sorpresa,
+        wo: matchObj.wo,
+        acompanantes: matchObj.acompanantes
+      });
+      if (error) return alert('Error guardando en PostgreSQL: ' + error.message);
+      await loadFromSupabase();
+    } else {
+      const idx = state.partidos.findIndex(p => p.id === id);
+      if (idx >= 0) state.partidos[idx] = matchObj;
+      else state.partidos.push(matchObj);
+      localStorage.setItem('pr_plus_cache', JSON.stringify(state));
+      recalculateAll();
+      renderAll();
+    }
+    resetMatchForm();
+  }
+
+  function editMatch(id) {
+    const m = state.partidos.find(p => p.id === id);
+    if (!m) return;
+    document.getElementById('editMatchId').value = m.id;
+    document.getElementById('formMatchTitle').textContent = `✏️ Editando Partido #${m.numero}`;
+    document.getElementById('btnCancelEdit').style.display = 'inline-block';
+    document.getElementById('mNumero').value = m.numero;
+    document.getElementById('mFecha').value = m.fechaIso;
+
+    const obsMatch = (m.fecha || '').match(/\(([^)]+)\)/);
+    document.getElementById('mObs').value = obsMatch ? obsMatch[1] : '';
+    document.getElementById('mWo').value = m.wo || 'No';
+
+    const [a1, a2] = m.parejaA.split('/').map(s => s.trim());
+    const [b1, b2] = m.parejaB.split('/').map(s => s.trim());
+    document.getElementById('mA1').value = a1;
+    document.getElementById('mA2').value = a2;
+    document.getElementById('mB1').value = b1;
+    document.getElementById('mB2').value = b2;
+
+    const [sA, sB] = m.resultado.split('-').map(s => parseInt(s.trim(), 10) || 0);
+    const [jA, jB] = m.juegos.split('-').map(s => parseInt(s.trim(), 10) || 0);
+    document.getElementById('mSetsA').value = sA;
+    document.getElementById('mSetsB').value = sB;
+    document.getElementById('mJuegosA').value = jA;
+    document.getElementById('mJuegosB').value = jB;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetMatchForm() {
+    document.getElementById('editMatchId').value = '';
+    document.getElementById('formMatchTitle').textContent = '➕ Registrar Nuevo Partido';
+    document.getElementById('btnCancelEdit').style.display = 'none';
+    document.getElementById('mObs').value = '';
+    renderMatchFormSelects();
+  }
+
+  async function deleteMatch(id) {
+    if (!isAdmin) return;
+    if (!confirm('¿Eliminar este partido y recalcular todo el ranking?')) return;
+    if (sbClient) {
+      const { error } = await sbClient.from('partidos').delete().eq('id', id);
+      if (error) return alert('Error borrando partido: ' + error.message);
+      await loadFromSupabase();
+    } else {
+      state.partidos = state.partidos.filter(p => p.id !== id);
+      localStorage.setItem('pr_plus_cache', JSON.stringify(state));
+      recalculateAll();
+      renderAll();
+    }
+  }
+
+  async function saveJugador() {
+    if (!isAdmin) return;
+    const nombre = document.getElementById('jNombre').value.trim();
+    const categoria = document.getElementById('jCat').value.trim() || '5ta';
+    const activo = document.getElementById('jActivo').value;
+    if (!nombre) return alert('Escribe el nombre del jugador.');
+
+    const existing = state.jugadores.find(j => j.nombre.toLowerCase() === nombre.toLowerCase());
+    const id = existing ? existing.id : `jug_${state.jugadores.length + 1}`;
+
+    if (sbClient) {
+      const { error } = await sbClient.from('jugadores').upsert({ id, nombre, categoria, activo }, { onConflict: 'nombre' });
+      if (error) return alert('Error guardando jugador: ' + error.message);
+      await loadFromSupabase();
+    } else {
+      if (existing) Object.assign(existing, { nombre, categoria, activo });
+      else state.jugadores.push({ id, nombre, categoria, activo });
+      recalculateAll();
+      renderAll();
+    }
+    document.getElementById('jNombre').value = '';
+  }
+
+  async function toggleJugadorActivo(id) {
+    if (!isAdmin) return;
+    const j = state.jugadores.find(x => x.id === id);
+    if (!j) return;
+    const nuevo = j.activo === 'Sí' ? 'No' : 'Sí';
+    if (sbClient) {
+      const { error } = await sbClient.from('jugadores').update({ activo: nuevo }).eq('id', id);
+      if (error) return alert(error.message);
+      await loadFromSupabase();
+    } else {
+      j.activo = nuevo;
+      renderJugadores();
+    }
+  }
+
+  async function saveNoticia() {
+    if (!isAdmin) return;
+    const titulo = document.getElementById('nTitulo').value.trim();
+    const texto = document.getElementById('nTexto').value.trim();
+    const mediaUrl = document.getElementById('nMedia').value.trim();
+    if (!titulo || !texto) return alert('Completa título y crónica.');
+
+    const noticia = {
+      id: 'not_' + Date.now(),
+      titulo,
+      texto,
+      mediaType: 'auto',
+      mediaUrl,
+      fecha: new Date().toLocaleDateString('es-CL'),
+      autor: isAdmin === 'mauro' ? 'Mauro Hernández' : 'César Santander'
+    };
+
+    if (sbClient) {
+      const { error } = await sbClient.from('noticias').insert({
+        id: noticia.id,
+        titulo: noticia.titulo,
+        texto: noticia.texto,
+        media_type: noticia.mediaType,
+        media_url: noticia.mediaUrl,
+        fecha: noticia.fecha,
+        autor: noticia.autor
+      });
+      if (error) return alert('Error publicando noticia: ' + error.message);
+      await loadFromSupabase();
+    } else {
+      state.noticias.unshift(noticia);
+      renderNoticias();
+    }
+    document.getElementById('nTitulo').value = '';
+    document.getElementById('nTexto').value = '';
+    document.getElementById('nMedia').value = '';
+  }
+
+  async function deleteNoticia(id) {
+    if (!isAdmin || !confirm('¿Eliminar esta noticia?')) return;
+    if (sbClient) {
+      const { error } = await sbClient.from('noticias').delete().eq('id', id);
+      if (error) return alert(error.message);
+      await loadFromSupabase();
+    } else {
+      state.noticias = state.noticias.filter(n => n.id !== id);
+      renderNoticias();
+    }
+  }
+
+  async function saveConfig() {
+    if (!isAdmin) return;
+    const cfg = {
+      nombre: document.getElementById('cfgNombre').value.trim() || 'Ranking Sepultureros',
+      winBase: parseInt(document.getElementById('cfgWinBase').value, 10) || 100,
+      lossBase: parseInt(document.getElementById('cfgLossBase').value, 10) || 20,
+      sorpresaPts: parseInt(document.getElementById('cfgSorpresa').value, 10) || 30,
+      limiteSemanal: parseInt(document.getElementById('cfgLimite').value, 10) || 2,
+      revelacion: document.getElementById('cfgRevelacion').value.trim()
+    };
+
+    if (sbClient) {
+      const { error } = await sbClient.from('liga_config').upsert({
+        id: 'liga_2026',
+        nombre: cfg.nombre,
+        win_base: cfg.winBase,
+        loss_base: cfg.lossBase,
+        sorpresa_pts: cfg.sorpresaPts,
+        limite_semanal: cfg.limiteSemanal,
+        revelacion: cfg.revelacion,
+        updated_at: new Date().toISOString()
+      });
+      if (error) return alert('Error guardando configuración: ' + error.message);
+      await loadFromSupabase();
+      alert('Reglas actualizadas en PostgreSQL y ranking recalculado.');
+    } else {
+      state.reglas = cfg;
+      recalculateAll();
+      renderAll();
+    }
+  }
+
+  // ============================================================
+  // EXPORTAR / IMPORTAR EXCEL Y JSON
+  // ============================================================
+  function exportExcel() {
+    const wb = XLSX.utils.book_new();
+    const wsRank = XLSX.utils.json_to_sheet(computed.ranking.map((p, i) => ({
+      Pos: i + 1,
+      Jugador: p.nombre,
+      Rating: p.rating,
+      PJ: p.pj,
+      PG: p.pg,
+      PP: p.pp,
+      '% Victorias': Number((p.pct * 100).toFixed(1)),
+      'G 2-0': p.g20,
+      'G 2-1': p.g21,
+      'P 1-2': p.p12,
+      'P 0-2': p.p02,
+      'Dif Sets': p.difSets,
+      'Dif Juegos': p.difJuegos
+    })));
+    XLSX.utils.book_append_sheet(wb, wsRank, 'Ranking Individual');
+
+    const wsPart = XLSX.utils.json_to_sheet(computed.partidosDetalle.map(m => ({
+      N: m.numero,
+      Fecha: m.fecha,
+      Semana: m.semana,
+      'Equipo A': m.parejaA,
+      'Equipo B': m.parejaB,
+      Sets: m.resultado,
+      Juegos: m.juegos,
+      Ganador: m.ganador,
+      Sorpresa: m.sorpresaCalc,
+      Acompanantes: m.acompCalc
+    })));
+    XLSX.utils.book_append_sheet(wb, wsPart, 'Partidos');
+
+    const wsAud = XLSX.utils.json_to_sheet(computed.auditoria.map(a => ({
+      Partido: a.numero,
+      Fecha: a.fecha,
+      Semana: a.semana,
+      Jugador: a.jugador,
+      Companero: a.companero,
+      Rivales: a.rivales,
+      Resultado: a.resultado,
+      'Pts Base': a.basePts,
+      Sorpresa: a.adjPts,
+      'Pts Final': a.finalPts,
+      'Rating Previo': a.rPrev,
+      'Rating Posterior': a.rPost,
+      Estado: a.computa ? 'OK' : 'Acompanante'
+    })));
+    XLSX.utils.book_append_sheet(wb, wsAud, 'Detalle Puntos');
+
+    XLSX.writeFile(wb, `PadelRank_PLUS_Sepultureros_${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `padelrank_plus_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  }
+
+  async function importJson(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data.jugadores || !data.partidos) return alert('JSON no válido.');
+
+    if (sbClient) {
+      setStatus('warn', '⏳ Subiendo JSON a PostgreSQL...');
+      const jugPayload = data.jugadores.map(j => ({
+        id: j.id,
+        nombre: j.nombre,
+        categoria: j.categoria || '5ta',
+        activo: j.activo || 'Sí'
+      }));
+      await sbClient.from('jugadores').upsert(jugPayload, { onConflict: 'nombre' });
+
+      const partPayload = data.partidos.map((p, idx) => ({
+        id: p.id,
+        numero: Number(p.numero || String(p.id).replace('part_', '') || (idx + 1)),
+        fecha: p.fecha,
+        fecha_iso: p.fechaIso || (p.fecha || '').slice(0, 10),
+        pareja_a: p.parejaA,
+        pareja_b: p.parejaB,
+        resultado: p.resultado,
+        juegos: p.juegos,
+        ganador: p.ganador,
+        sorpresa: p.sorpresa || 'No',
+        wo: p.wo || 'No',
+        acompanantes: p.acompanantes || ''
+      }));
+      await sbClient.from('partidos').upsert(partPayload, { onConflict: 'id' });
+      await loadFromSupabase();
+      alert('JSON sincronizado con PostgreSQL.');
+    } else {
+      state = { ...state, ...data };
+      recalculateAll();
+      renderAll();
+    }
+  }
+
+  // ============================================================
+  // NAVEGACIÓN Y LOGIN ADMIN
+  // ============================================================
+  function switchTab(tabId) {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + tabId));
+  }
+
+  function toggleLoginModal() {
+    if (isAdmin) {
+      if (confirm('¿Cerrar sesión de Administrador?')) {
+        isAdmin = '';
+        sessionStorage.removeItem('pr_plus_admin');
+        updateRoleUI();
+      }
+      return;
+    }
+    const m = document.getElementById('loginModal');
+    m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+  }
+
+  function doLogin() {
+    const u = document.getElementById('loginUser').value.trim().toLowerCase();
+    const p = document.getElementById('loginPass').value.trim();
+    if ((u === 'cesar' || u === 'mauro') && p === '1234') {
+      isAdmin = u;
+      sessionStorage.setItem('pr_plus_admin', u);
+      document.getElementById('loginModal').style.display = 'none';
+      updateRoleUI();
+    } else {
+      alert('Credenciales incorrectas.');
+    }
+  }
+
+  function updateRoleUI() {
+    document.body.classList.toggle('is-admin', Boolean(isAdmin));
+    document.getElementById('roleBadge').textContent = isAdmin ? `👑 Admin (${isAdmin})` : '👀 Espectador';
+    document.getElementById('btnLoginToggle').textContent = isAdmin ? '🚪 Salir Admin' : '🔐 Admin';
+  }
+</script>
+</body>
+</html>
