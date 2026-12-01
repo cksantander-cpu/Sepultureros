@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.2 PostgreSQL + Gemini XLSX)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.3 PostgreSQL + Gemini XLSX)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -281,7 +281,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.2 · PostgreSQL + Gemini XLSX</span>
+        <span class="badge-ver">V9.3 · PostgreSQL + Gemini XLSX</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -957,7 +957,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.2 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.3 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1069,9 +1069,9 @@
       const ajA = sorpresa ? (winA ? sorpBonus : -sorpBonus) : 0;
       const ajB = sorpresa ? (!winA ? sorpBonus : -sorpBonus) : 0;
 
-      // Alineación con la planilla de cierre cuando el perdedor cae por sorpresa en 1-2
-      const effBaseA = (!winA && sorpresa && !is20 && !isWO) ? 0 : baseA;
-      const effBaseB = (winA && sorpresa && !is20 && !isWO) ? 0 : baseB;
+      // Alineación con el Excel: cuando el perdedor cae por sorpresa (0-2 o 1-2), su puntaje base se reemplaza por -sorpBonus (-30 fijo)
+      const effBaseA = (!winA && sorpresa && !isWO) ? 0 : baseA;
+      const effBaseB = (winA && sorpresa && !isWO) ? 0 : baseB;
 
       const finalPtsA = effBaseA + ajA;
       const finalPtsB = effBaseB + ajB;
