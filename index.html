@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.1 PostgreSQL + Gemini XLSX)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.2 PostgreSQL + Gemini XLSX)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -281,7 +281,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.1 · PostgreSQL + Gemini XLSX</span>
+        <span class="badge-ver">V9.2 · PostgreSQL + Gemini XLSX</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -776,6 +776,7 @@
 
   const PRESET_SB_URL = 'https://tnfalnmqbiotppnkjssf.supabase.co';
   const PRESET_SB_KEY = 'sb_publishable_KfCRY6GKnj9CIrPqt3kaMQ_DR3sfVBB';
+  const PRESET_GEMINI_MODEL = 'gemini-3.8-flash';
 
   const savedUrl = (localStorage.getItem('pr_plus_sb_url') || '').trim();
   const DEFAULT_SB_URL = savedUrl.endsWith('.supabase.co') ? savedUrl : PRESET_SB_URL;
@@ -813,7 +814,7 @@
   function resolveGeminiModelName(rawVal) {
     const clean = (rawVal || '').trim().replace(/^models\//i, '');
     if (!clean || clean === 'gemini-2.5-flash') {
-      return 'gemini-3.8-flash';
+      return PRESET_GEMINI_MODEL;
     }
     return clean;
   }
@@ -956,7 +957,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.1 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.2 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1068,8 +1069,12 @@
       const ajA = sorpresa ? (winA ? sorpBonus : -sorpBonus) : 0;
       const ajB = sorpresa ? (!winA ? sorpBonus : -sorpBonus) : 0;
 
-      const finalPtsA = baseA + ajA;
-      const finalPtsB = baseB + ajB;
+      // Alineación con la planilla de cierre cuando el perdedor cae por sorpresa en 1-2
+      const effBaseA = (!winA && sorpresa && !is20 && !isWO) ? 0 : baseA;
+      const effBaseB = (winA && sorpresa && !is20 && !isWO) ? 0 : baseB;
+
+      const finalPtsA = effBaseA + ajA;
+      const finalPtsB = effBaseB + ajB;
 
       const wk = getIsoWeekInfo(m.fechaIso);
       const acompList = [];
@@ -1133,10 +1138,10 @@
         });
       };
 
-      applyPlayer(pA1, 'A', winA, baseA, ajA, finalPtsA, rPrevA1, a2, `${b1} / ${b2}`);
-      applyPlayer(pA2, 'A', winA, baseA, ajA, finalPtsA, rPrevA2, a1, `${b1} / ${b2}`);
-      applyPlayer(pB1, 'B', !winA, baseB, ajB, finalPtsB, rPrevB1, b2, `${a1} / ${a2}`);
-      applyPlayer(pB2, 'B', !winA, baseB, ajB, finalPtsB, rPrevB2, b1, `${a1} / ${a2}`);
+      applyPlayer(pA1, 'A', winA, effBaseA, ajA, finalPtsA, rPrevA1, a2, `${b1} / ${b2}`);
+      applyPlayer(pA2, 'A', winA, effBaseA, ajA, finalPtsA, rPrevA2, a1, `${b1} / ${b2}`);
+      applyPlayer(pB1, 'B', !winA, effBaseB, ajB, finalPtsB, rPrevB1, b2, `${a1} / ${a2}`);
+      applyPlayer(pB2, 'B', !winA, effBaseB, ajB, finalPtsB, rPrevB2, b1, `${a1} / ${a2}`);
 
       partidosDetalle.push({
         ...m,
