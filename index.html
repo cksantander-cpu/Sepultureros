@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.0 PostgreSQL + Gemini XLSX)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.1 PostgreSQL + Gemini XLSX)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -281,7 +281,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.0 · PostgreSQL + Gemini XLSX</span>
+        <span class="badge-ver">V9.1 · PostgreSQL + Gemini XLSX</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -692,7 +692,7 @@
         </div>
         <div>
           <label>Modelo Gemini</label>
-          <input type="text" id="geminiModel" value="gemini-2.5-flash" />
+          <input type="text" id="geminiModel" value="gemini-3.8-flash" onchange="saveGeminiModel()" />
         </div>
       </div>
 
@@ -810,12 +810,23 @@
     semanasList: []
   };
 
+  function resolveGeminiModelName(rawVal) {
+    const clean = (rawVal || '').trim().replace(/^models\//i, '');
+    if (!clean || clean === 'gemini-2.5-flash') {
+      return 'gemini-3.8-flash';
+    }
+    return clean;
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('headerLogo').src = LOGO_SRC;
     setBackgroundLogo(LOGO_SRC);
     document.getElementById('sbUrl').value = DEFAULT_SB_URL;
     document.getElementById('sbKey').value = DEFAULT_SB_KEY;
     document.getElementById('geminiApiKey').value = localStorage.getItem('pr_plus_gemini_key') || '';
+    const resolvedModel = resolveGeminiModelName(localStorage.getItem('pr_plus_gemini_model'));
+    document.getElementById('geminiModel').value = resolvedModel;
+    localStorage.setItem('pr_plus_gemini_model', resolvedModel);
     updateRoleUI();
 
     const cached = localStorage.getItem('pr_plus_cache');
@@ -839,7 +850,14 @@
 
   function saveGeminiKey() {
     const k = (document.getElementById('geminiApiKey').value || '').trim();
+    document.getElementById('geminiApiKey').value = k;
     localStorage.setItem('pr_plus_gemini_key', k);
+  }
+
+  function saveGeminiModel() {
+    const m = resolveGeminiModelName(document.getElementById('geminiModel').value);
+    document.getElementById('geminiModel').value = m;
+    localStorage.setItem('pr_plus_gemini_model', m);
   }
 
   function setStatus(type, text) {
@@ -938,7 +956,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.0 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.1 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1709,40 +1727,72 @@
   }
 
   // ============================================================
-  // CARGA .XLSX CON API DE GEMINI + VISTA PREVIA + POSTGRESQL
+  // CARGA .XLSX CON API DE GEMINI + VALIDACIONES + VISTA PREVIA
   // ============================================================
+  function normalizeIsoDate(rawDate) {
+    const str = String(rawDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const slashMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (slashMatch) {
+      const dd = slashMatch[1].padStart(2, '0');
+      const mm = slashMatch[2].padStart(2, '0');
+      const yyyy = slashMatch[3];
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function cleanPlayerName(rawName) {
+    return String(rawName || '').replace(/\s+/g, ' ').trim();
+  }
+
   async function handleXlsxUpload(ev) {
     const file = ev.target.files[0];
     ev.target.value = '';
     if (!file) return;
     if (!isAdmin) return alert('Inicia sesión como Admin.');
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      return alert('Selecciona un archivo Excel válido (.xlsx o .xls).');
+    }
 
     const apiKey = (document.getElementById('geminiApiKey').value || '').trim();
-    const model = (document.getElementById('geminiModel').value || 'gemini-2.5-flash').trim();
+    const model = resolveGeminiModelName(document.getElementById('geminiModel').value);
+    document.getElementById('geminiModel').value = model;
     saveGeminiKey();
+    saveGeminiModel();
 
     if (!apiKey) {
       return alert('Ingresa primero tu Gemini API Key en este bloque.');
     }
 
     const statusEl = document.getElementById('xlsxStatusMsg');
-    statusEl.textContent = '⏳ Leyendo planilla .xlsx y consultando API de Gemini...';
+    statusEl.textContent = `⏳ Leyendo planilla .xlsx y consultando API de Gemini (${model})...`;
 
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
+      if (!wb.SheetNames || !wb.SheetNames.length) {
+        throw new Error('El archivo Excel no contiene hojas.');
+      }
+
       const sheetsSummary = {};
+      let totalRows = 0;
       wb.SheetNames.forEach(name => {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+        totalRows += rows.length;
         sheetsSummary[name] = rows.slice(0, 120);
       });
+
+      if (totalRows === 0) {
+        throw new Error('Las hojas del archivo Excel están vacías.');
+      }
 
       const prompt = [
         'Eres un parser de datos para el torneo de pádel Ranking Sepultureros.',
         'Recibirás hojas de un archivo .xlsx en JSON. Extrae y normaliza jugadores y partidos para PostgreSQL.',
         'Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto extra) con esta forma exacta:',
         '{"jugadores":[{"nombre":"","categoria":"5ta","activo":"Sí"}],"partidos":[{"numero":1,"fechaIso":"2026-11-20","obs":"","parejaA":"J1 / J2","parejaB":"J3 / J4","setsA":2,"setsB":0,"juegosA":12,"juegosB":6,"ganador":"A","wo":"No"}],"alertas":[""]}',
-        'Reglas de normalización: parejaA y parejaB siempre separadas por " / "; ganador es "A" o "B"; setsA/setsB/juegosA/juegosB enteros; fechaIso en YYYY-MM-DD.',
+        'Reglas de normalización: parejaA y parejaB siempre separadas por " / "; ganador es "A" o "B"; setsA/setsB/juegosA/juegosB enteros no negativos; fechaIso en YYYY-MM-DD.',
         'Datos del archivo .xlsx:',
         JSON.stringify(sheetsSummary)
       ].join('\n');
@@ -1765,61 +1815,140 @@
       }
 
       const data = await resp.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const parsed = JSON.parse(rawText);
+      const rawText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '')
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      if (!rawText) {
+        throw new Error('Gemini devolvió una respuesta vacía.');
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error('La respuesta de Gemini no se pudo interpretar como JSON válido.');
+      }
+
+      const alerts = Array.isArray(parsed.alertas)
+        ? parsed.alertas.map(a => String(a || '').trim()).filter(Boolean)
+        : [];
 
       const rawPartidos = Array.isArray(parsed.partidos) ? parsed.partidos : [];
-      const normalizedPartidos = rawPartidos.map((p, idx) => {
-        const numero = Number(p.numero) || (idx + 1);
-        const fechaIso = (p.fechaIso || new Date().toISOString().slice(0, 10)).slice(0, 10);
-        const obs = (p.obs || '').trim();
-        const sA = parseInt(p.setsA, 10) || 0;
-        const sB = parseInt(p.setsB, 10) || 0;
-        const jA = parseInt(p.juegosA, 10) || 0;
-        const jB = parseInt(p.juegosB, 10) || 0;
-        const ganador = (p.ganador === 'B' || sB > sA) ? 'B' : 'A';
-        return {
+      if (!rawPartidos.length) {
+        throw new Error('No se detectaron partidos válidos en la planilla.');
+      }
+
+      const usedNumbers = new Set();
+      const normalizedPartidos = [];
+
+      rawPartidos.forEach((p, idx) => {
+        let numero = parseInt(p.numero, 10);
+        if (!Number.isFinite(numero) || numero <= 0) {
+          numero = idx + 1;
+          alerts.push(`Fila ${idx + 1}: número de partido inválido, asignado #${numero}.`);
+        }
+        while (usedNumbers.has(numero)) {
+          alerts.push(`Número de partido #${numero} duplicado en la carga; ajustado a #${numero + 1}.`);
+          numero += 1;
+        }
+        usedNumbers.add(numero);
+
+        const fechaIso = normalizeIsoDate(p.fechaIso);
+        const obs = String(p.obs || '').trim();
+
+        const rawA = String(p.parejaA || '').replace(/\s*-\s*|\s*,\s*|\s+y\s+/gi, ' / ');
+        const rawB = String(p.parejaB || '').replace(/\s*-\s*|\s*,\s*|\s+y\s+/gi, ' / ');
+        const partsA = rawA.split('/').map(cleanPlayerName).filter(Boolean);
+        const partsB = rawB.split('/').map(cleanPlayerName).filter(Boolean);
+
+        if (partsA.length < 2 || partsB.length < 2) {
+          alerts.push(`Partido #${numero}: pareja incompleta (${p.parejaA || '-'} vs ${p.parejaB || '-'}), partido omitido.`);
+          return;
+        }
+
+        const pA1 = partsA[0];
+        const pA2 = partsA[1];
+        const pB1 = partsB[0];
+        const pB2 = partsB[1];
+        const allFour = [pA1, pA2, pB1, pB2];
+
+        if (new Set(allFour.map(x => x.toLowerCase())).size < 4) {
+          alerts.push(`Partido #${numero}: jugador repetido dentro del mismo partido (${allFour.join(', ')}), partido omitido.`);
+          return;
+        }
+
+        const sA = Math.max(0, parseInt(p.setsA, 10) || 0);
+        const sB = Math.max(0, parseInt(p.setsB, 10) || 0);
+        const jA = Math.max(0, parseInt(p.juegosA, 10) || 0);
+        const jB = Math.max(0, parseInt(p.juegosB, 10) || 0);
+        const isWo = p.wo === 'Sí' ? 'Sí' : 'No';
+
+        let ganador = (p.ganador === 'A' || p.ganador === 'B')
+          ? p.ganador
+          : (sB > sA ? 'B' : 'A');
+
+        if (sA > sB && ganador !== 'A') {
+          alerts.push(`Partido #${numero}: sets (${sA}-${sB}) favorecen a Equipo A, ganador ajustado a A.`);
+          ganador = 'A';
+        } else if (sB > sA && ganador !== 'B') {
+          alerts.push(`Partido #${numero}: sets (${sA}-${sB}) favorecen a Equipo B, ganador ajustado a B.`);
+          ganador = 'B';
+        }
+
+        normalizedPartidos.push({
           id: `part_${numero}`,
           numero,
           fecha: obs ? `${fechaIso} (${obs})` : fechaIso,
           fechaIso,
-          parejaA: (p.parejaA || '').trim(),
-          parejaB: (p.parejaB || '').trim(),
+          parejaA: `${pA1} / ${pA2}`,
+          parejaB: `${pB1} / ${pB2}`,
           resultado: `${sA} - ${sB}`,
           juegos: `${jA} - ${jB}`,
           ganador,
           sorpresa: 'No',
-          wo: p.wo === 'Sí' ? 'Sí' : 'No',
+          wo: isWo,
           acompanantes: ''
-        };
-      }).filter(p => p.parejaA && p.parejaB);
-
-      const playerSet = new Map();
-      state.jugadores.forEach(j => playerSet.set(j.nombre.trim(), {
-        id: j.id,
-        nombre: j.nombre.trim(),
-        categoria: j.categoria || '5ta',
-        activo: j.activo || 'Sí'
-      }));
-
-      (Array.isArray(parsed.jugadores) ? parsed.jugadores : []).forEach(j => {
-        const name = (j.nombre || '').trim();
-        if (!name) return;
-        const prev = playerSet.get(name);
-        playerSet.set(name, {
-          id: prev ? prev.id : `jug_${playerSet.size + 1}`,
-          nombre: name,
-          categoria: (j.categoria || (prev && prev.categoria) || '5ta').trim(),
-          activo: (j.activo || (prev && prev.activo) || 'Sí').trim()
         });
       });
 
-      const alerts = Array.isArray(parsed.alertas) ? parsed.alertas.filter(Boolean) : [];
+      if (!normalizedPartidos.length) {
+        throw new Error('Todos los partidos fueron descartados por validaciones. Revisa las alertas.');
+      }
+
+      const playerSet = new Map();
+      state.jugadores.forEach(j => {
+        const clean = cleanPlayerName(j.nombre);
+        if (!clean) return;
+        playerSet.set(clean.toLowerCase(), {
+          id: j.id,
+          nombre: clean,
+          categoria: j.categoria || '5ta',
+          activo: j.activo || 'Sí'
+        });
+      });
+
+      (Array.isArray(parsed.jugadores) ? parsed.jugadores : []).forEach(j => {
+        const name = cleanPlayerName(j.nombre);
+        if (!name) return;
+        const key = name.toLowerCase();
+        const prev = playerSet.get(key);
+        playerSet.set(key, {
+          id: prev ? prev.id : `jug_${playerSet.size + 1}`,
+          nombre: name,
+          categoria: cleanPlayerName(j.categoria || (prev && prev.categoria) || '5ta') || '5ta',
+          activo: (j.activo === 'No' ? 'No' : 'Sí')
+        });
+      });
+
       normalizedPartidos.forEach(p => {
-        const names = [...p.parejaA.split('/'), ...p.parejaB.split('/')].map(s => s.trim()).filter(Boolean);
+        const names = [...p.parejaA.split('/'), ...p.parejaB.split('/')].map(cleanPlayerName).filter(Boolean);
         names.forEach(n => {
-          if (!playerSet.has(n)) {
-            playerSet.set(n, {
+          const key = n.toLowerCase();
+          if (!playerSet.has(key)) {
+            playerSet.set(key, {
               id: `jug_${playerSet.size + 1}`,
               nombre: n,
               categoria: '5ta',
@@ -1828,9 +1957,6 @@
             alerts.push(`Partido #${p.numero}: jugador "${n}" agregado automáticamente desde el Excel.`);
           }
         });
-        if (names.length < 4 || new Set(names).size < 4) {
-          alerts.push(`Partido #${p.numero}: revisar jugadores duplicados o incompletos (${p.parejaA} vs ${p.parejaB}).`);
-        }
       });
 
       const mergedJugadores = Array.from(playerSet.values());
@@ -1846,7 +1972,7 @@
       };
 
       renderXlsxPreview(simComp.ranking, normalizedPartidos.length, mergedJugadores.length, alerts);
-      statusEl.textContent = `✅ Listo: ${normalizedPartidos.length} partidos procesados con Gemini. Revisa el Top 3 y confirma.`;
+      statusEl.textContent = `✅ Listo: ${normalizedPartidos.length} partidos validados con Gemini (${model}). Revisa el Top 3 y confirma.`;
     } catch (err) {
       console.error(err);
       statusEl.textContent = '❌ Error al procesar el .xlsx con Gemini: ' + (err.message || err);
@@ -1885,36 +2011,50 @@
   }
 
   async function confirmXlsxToPostgres() {
-    if (!isAdmin || !pendingXlsxPayload) return;
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    if (!pendingXlsxPayload) return alert('No hay una vista previa lista para guardar.');
     const { jugadores, partidos } = pendingXlsxPayload;
+    if (!Array.isArray(jugadores) || !Array.isArray(partidos) || !partidos.length) {
+      return alert('No hay partidos válidos para guardar en PostgreSQL.');
+    }
 
     if (sbClient) {
       setStatus('warn', '⏳ Guardando datos del .xlsx en PostgreSQL...');
-      const jugPayload = jugadores.map(j => ({
-        id: j.id,
-        nombre: j.nombre,
-        categoria: j.categoria || '5ta',
-        activo: j.activo || 'Sí'
-      }));
+      const jugPayload = jugadores
+        .map(j => ({
+          id: j.id,
+          nombre: cleanPlayerName(j.nombre),
+          categoria: j.categoria || '5ta',
+          activo: j.activo === 'No' ? 'No' : 'Sí'
+        }))
+        .filter(j => Boolean(j.nombre));
+
       const { error: errJug } = await sbClient.from('jugadores').upsert(jugPayload, { onConflict: 'nombre' });
-      if (errJug) return alert('Error guardando jugadores: ' + errJug.message);
+      if (errJug) {
+        setStatus('err', '❌ Error guardando jugadores');
+        return alert('Error guardando jugadores: ' + errJug.message);
+      }
 
       const partPayload = partidos.map((p, idx) => ({
-        id: p.id,
-        numero: Number(p.numero || String(p.id).replace('part_', '') || (idx + 1)),
+        id: p.id || `part_${p.numero || (idx + 1)}`,
+        numero: Number(p.numero || String(p.id || '').replace('part_', '') || (idx + 1)),
         fecha: p.fecha,
-        fecha_iso: p.fechaIso || (p.fecha || '').slice(0, 10),
+        fecha_iso: normalizeIsoDate(p.fechaIso || p.fecha),
         pareja_a: p.parejaA,
         pareja_b: p.parejaB,
         resultado: p.resultado,
         juegos: p.juegos,
-        ganador: p.ganador,
+        ganador: p.ganador === 'B' ? 'B' : 'A',
         sorpresa: p.sorpresa || 'No',
-        wo: p.wo || 'No',
+        wo: p.wo === 'Sí' ? 'Sí' : 'No',
         acompanantes: p.acompanantes || ''
       }));
+
       const { error: errPart } = await sbClient.from('partidos').upsert(partPayload, { onConflict: 'id' });
-      if (errPart) return alert('Error guardando partidos: ' + errPart.message);
+      if (errPart) {
+        setStatus('err', '❌ Error guardando partidos');
+        return alert('Error guardando partidos: ' + errPart.message);
+      }
 
       pendingXlsxPayload = null;
       document.getElementById('xlsxPreviewBox').style.display = 'none';
