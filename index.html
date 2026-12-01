@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V8.3 PostgreSQL)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.0 PostgreSQL + Gemini XLSX)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -245,6 +245,31 @@
     .news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
     .news-card img, .news-card video { width: 100%; border-radius: 8px; max-height: 360px; object-fit: cover; margin-top: 8px; }
     .news-card iframe { width: 100%; height: 380px; border: none; border-radius: 8px; margin-top: 8px; }
+
+    .preview-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+    }
+    .top3-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .top3-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .alert-list {
+      margin: 8px 0 12px;
+      padding-left: 18px;
+      font-size: 0.84rem;
+    }
   </style>
 </head>
 <body>
@@ -256,7 +281,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V8.3 · PostgreSQL</span>
+        <span class="badge-ver">V9.0 · PostgreSQL + Gemini XLSX</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -281,13 +306,13 @@
   <button class="admin-inline" data-tab="historial" onclick="switchTab('historial')">🕒 Historial Cambios</button>
   <button class="admin-inline" data-tab="jugadores" onclick="switchTab('jugadores')">👥 Jugadores</button>
   <button class="admin-inline" data-tab="reglas" onclick="switchTab('reglas')">⚙️ Reglas y Liga</button>
-  <button class="admin-inline" data-tab="conexion" onclick="switchTab('conexion')">☁️ PostgreSQL, Excel y JSON</button>
+  <button class="admin-inline" data-tab="conexion" onclick="switchTab('conexion')">☁️ PostgreSQL, Excel y Gemini</button>
 </nav>
 
 <main>
   <div id="urlBanner" class="banner-config" style="display:none;">
     <div>
-      <strong>⚡ Falta solo la Project URL de Supabase:</strong> Pega la URL de tu proyecto en <strong>☁️ PostgreSQL, Excel y JSON</strong> para sincronizar los datos.
+      <strong>⚡ Falta solo la Project URL de Supabase:</strong> Pega la URL de tu proyecto en <strong>☁️ PostgreSQL, Excel y Gemini</strong> para sincronizar los datos.
     </div>
     <button class="btn btn-warn btn-sm admin-inline" onclick="switchTab('conexion')">Configurar URL ahora</button>
   </div>
@@ -638,7 +663,7 @@
     </div>
   </section>
 
-  <!-- TAB 9: POSTGRESQL, EXCEL Y JSON (ADMIN) -->
+  <!-- TAB 9: POSTGRESQL, EXCEL Y GEMINI (ADMIN) -->
   <section id="tab-conexion" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.1rem;">🐘 Conexión a PostgreSQL (Supabase · Proyecto sepultureros)</h2>
@@ -659,14 +684,40 @@
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0; font-size:1.1rem;">📦 Respaldos Excel y JSON</h2>
+      <h2 style="margin-top:0; font-size:1.1rem;">🤖 Carga Directa de Excel (.xlsx) con API de Gemini</h2>
+      <div class="form-grid">
+        <div>
+          <label>Gemini API Key</label>
+          <input type="password" id="geminiApiKey" placeholder="AIza..." onchange="saveGeminiKey()" />
+        </div>
+        <div>
+          <label>Modelo Gemini</label>
+          <input type="text" id="geminiModel" value="gemini-2.5-flash" />
+        </div>
+      </div>
+
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
         <button class="btn btn-blue" onclick="exportExcel()">📥 Descargar Excel Completo (.xlsx)</button>
         <button class="btn btn-sec" onclick="exportJson()">📤 Exportar Respaldo (.json)</button>
         <label class="btn btn-warn admin-inline" style="margin:0; cursor:pointer;">
-          ⬆️ Importar .json y subir a PostgreSQL
-          <input type="file" accept=".json" style="display:none;" onchange="importJson(event)" />
+          📊 Cargar .xlsx con Gemini y Vista Previa
+          <input type="file" accept=".xlsx,.xls" style="display:none;" onchange="handleXlsxUpload(event)" />
         </label>
+      </div>
+
+      <div id="xlsxStatusMsg" style="margin-top:10px; font-size:0.84rem; color:var(--muted);"></div>
+
+      <div id="xlsxPreviewBox" class="preview-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:1rem;">👀 Vista Previa Rápida (Top 3 + Alertas)</h3>
+          <span id="xlsxCountsBadge" class="tag tag-upd"></span>
+        </div>
+        <div id="xlsxTop3" class="top3-grid"></div>
+        <div id="xlsxAlerts"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+          <button class="btn" onclick="confirmXlsxToPostgres()">✅ Confirmar y Guardar en PostgreSQL</button>
+          <button class="btn btn-sec" onclick="cancelXlsxPreview()">Cancelar</button>
+        </div>
       </div>
     </div>
   </section>
@@ -693,7 +744,7 @@
 
 <script>
   // ============================================================
-  // CONFIGURACIÓN LOGO Y SUPABASE (FIJADA POR DEFECTO)
+  // CONFIGURACIÓN LOGO, SUPABASE Y GEMINI
   // ============================================================
   const LOGO_SRC = 'logo.png';
 
@@ -734,6 +785,7 @@
 
   let sbClient = null;
   let isAdmin = sessionStorage.getItem('pr_plus_admin') || '';
+  let pendingXlsxPayload = null;
 
   let state = {
     reglas: {
@@ -763,6 +815,7 @@
     setBackgroundLogo(LOGO_SRC);
     document.getElementById('sbUrl').value = DEFAULT_SB_URL;
     document.getElementById('sbKey').value = DEFAULT_SB_KEY;
+    document.getElementById('geminiApiKey').value = localStorage.getItem('pr_plus_gemini_key') || '';
     updateRoleUI();
 
     const cached = localStorage.getItem('pr_plus_cache');
@@ -783,6 +836,11 @@
       renderAll();
     }
   });
+
+  function saveGeminiKey() {
+    const k = (document.getElementById('geminiApiKey').value || '').trim();
+    localStorage.setItem('pr_plus_gemini_key', k);
+  }
 
   function setStatus(type, text) {
     const el = document.getElementById('dbStatus');
@@ -880,7 +938,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V8.3 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.0 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -918,13 +976,13 @@
     };
   }
 
-  function recalculateAll() {
-    const win20 = Number(state.reglas.winBase || 100);
-    const loss02 = Number(state.reglas.lossBase || 20);
+  function computeFromDatasets(jugadoresSrc, partidosSrc, reglasSrc) {
+    const win20 = Number(reglasSrc.winBase || 100);
+    const loss02 = Number(reglasSrc.lossBase || 20);
     const win21 = Math.round(win20 * 0.8);
     const loss12 = Math.round(loss02 * 2);
-    const sorpBonus = Number(state.reglas.sorpresaPts || 30);
-    const limSem = Number(state.reglas.limiteSemanal || 2);
+    const sorpBonus = Number(reglasSrc.sorpresaPts || 30);
+    const limSem = Number(reglasSrc.limiteSemanal || 2);
 
     const statsMap = {};
     const ensurePlayer = (name) => {
@@ -943,9 +1001,9 @@
       return statsMap[clean];
     };
 
-    state.jugadores.forEach(j => ensurePlayer(j.nombre));
+    (jugadoresSrc || []).forEach(j => ensurePlayer(j.nombre));
 
-    const orderedMatches = [...state.partidos].sort((a, b) => Number(a.numero) - Number(b.numero));
+    const orderedMatches = [...(partidosSrc || [])].sort((a, b) => Number(a.numero) - Number(b.numero));
 
     const weeklyValidCount = {};
     const weeklyStats = {};
@@ -1087,13 +1145,17 @@
       Object.values(weeklyStats).map(w => [w.weekKey, { key: w.weekKey, week: w.week, interval: w.interval }])
     ).values()].sort((a, b) => b.key.localeCompare(a.key));
 
-    computed = {
+    return {
       ranking,
       partidosDetalle: partidosDetalle.reverse(),
       auditoria: auditoria.reverse(),
       semanal: Object.values(weeklyStats).sort((a, b) => b.weekKey.localeCompare(a.weekKey) || b.ptsSemana - a.ptsSemana),
       semanasList
     };
+  }
+
+  function recalculateAll() {
+    computed = computeFromDatasets(state.jugadores, state.partidos, state.reglas);
   }
 
   // ============================================================
@@ -1647,7 +1709,230 @@
   }
 
   // ============================================================
-  // EXPORTAR / IMPORTAR EXCEL Y JSON
+  // CARGA .XLSX CON API DE GEMINI + VISTA PREVIA + POSTGRESQL
+  // ============================================================
+  async function handleXlsxUpload(ev) {
+    const file = ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+
+    const apiKey = (document.getElementById('geminiApiKey').value || '').trim();
+    const model = (document.getElementById('geminiModel').value || 'gemini-2.5-flash').trim();
+    saveGeminiKey();
+
+    if (!apiKey) {
+      return alert('Ingresa primero tu Gemini API Key en este bloque.');
+    }
+
+    const statusEl = document.getElementById('xlsxStatusMsg');
+    statusEl.textContent = '⏳ Leyendo planilla .xlsx y consultando API de Gemini...';
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheetsSummary = {};
+      wb.SheetNames.forEach(name => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+        sheetsSummary[name] = rows.slice(0, 120);
+      });
+
+      const prompt = [
+        'Eres un parser de datos para el torneo de pádel Ranking Sepultureros.',
+        'Recibirás hojas de un archivo .xlsx en JSON. Extrae y normaliza jugadores y partidos para PostgreSQL.',
+        'Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto extra) con esta forma exacta:',
+        '{"jugadores":[{"nombre":"","categoria":"5ta","activo":"Sí"}],"partidos":[{"numero":1,"fechaIso":"2026-11-20","obs":"","parejaA":"J1 / J2","parejaB":"J3 / J4","setsA":2,"setsB":0,"juegosA":12,"juegosB":6,"ganador":"A","wo":"No"}],"alertas":[""]}',
+        'Reglas de normalización: parejaA y parejaB siempre separadas por " / "; ganador es "A" o "B"; setsA/setsB/juegosA/juegosB enteros; fechaIso en YYYY-MM-DD.',
+        'Datos del archivo .xlsx:',
+        JSON.stringify(sheetsSummary)
+      ].join('\n');
+
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+          })
+        }
+      );
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 240)}`);
+      }
+
+      const data = await resp.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = JSON.parse(rawText);
+
+      const rawPartidos = Array.isArray(parsed.partidos) ? parsed.partidos : [];
+      const normalizedPartidos = rawPartidos.map((p, idx) => {
+        const numero = Number(p.numero) || (idx + 1);
+        const fechaIso = (p.fechaIso || new Date().toISOString().slice(0, 10)).slice(0, 10);
+        const obs = (p.obs || '').trim();
+        const sA = parseInt(p.setsA, 10) || 0;
+        const sB = parseInt(p.setsB, 10) || 0;
+        const jA = parseInt(p.juegosA, 10) || 0;
+        const jB = parseInt(p.juegosB, 10) || 0;
+        const ganador = (p.ganador === 'B' || sB > sA) ? 'B' : 'A';
+        return {
+          id: `part_${numero}`,
+          numero,
+          fecha: obs ? `${fechaIso} (${obs})` : fechaIso,
+          fechaIso,
+          parejaA: (p.parejaA || '').trim(),
+          parejaB: (p.parejaB || '').trim(),
+          resultado: `${sA} - ${sB}`,
+          juegos: `${jA} - ${jB}`,
+          ganador,
+          sorpresa: 'No',
+          wo: p.wo === 'Sí' ? 'Sí' : 'No',
+          acompanantes: ''
+        };
+      }).filter(p => p.parejaA && p.parejaB);
+
+      const playerSet = new Map();
+      state.jugadores.forEach(j => playerSet.set(j.nombre.trim(), {
+        id: j.id,
+        nombre: j.nombre.trim(),
+        categoria: j.categoria || '5ta',
+        activo: j.activo || 'Sí'
+      }));
+
+      (Array.isArray(parsed.jugadores) ? parsed.jugadores : []).forEach(j => {
+        const name = (j.nombre || '').trim();
+        if (!name) return;
+        const prev = playerSet.get(name);
+        playerSet.set(name, {
+          id: prev ? prev.id : `jug_${playerSet.size + 1}`,
+          nombre: name,
+          categoria: (j.categoria || (prev && prev.categoria) || '5ta').trim(),
+          activo: (j.activo || (prev && prev.activo) || 'Sí').trim()
+        });
+      });
+
+      const alerts = Array.isArray(parsed.alertas) ? parsed.alertas.filter(Boolean) : [];
+      normalizedPartidos.forEach(p => {
+        const names = [...p.parejaA.split('/'), ...p.parejaB.split('/')].map(s => s.trim()).filter(Boolean);
+        names.forEach(n => {
+          if (!playerSet.has(n)) {
+            playerSet.set(n, {
+              id: `jug_${playerSet.size + 1}`,
+              nombre: n,
+              categoria: '5ta',
+              activo: 'Sí'
+            });
+            alerts.push(`Partido #${p.numero}: jugador "${n}" agregado automáticamente desde el Excel.`);
+          }
+        });
+        if (names.length < 4 || new Set(names).size < 4) {
+          alerts.push(`Partido #${p.numero}: revisar jugadores duplicados o incompletos (${p.parejaA} vs ${p.parejaB}).`);
+        }
+      });
+
+      const mergedJugadores = Array.from(playerSet.values());
+      const matchMap = new Map(state.partidos.map(m => [String(m.id), m]));
+      normalizedPartidos.forEach(m => matchMap.set(String(m.id), m));
+      const mergedPartidos = Array.from(matchMap.values()).sort((a, b) => Number(a.numero) - Number(b.numero));
+
+      const simComp = computeFromDatasets(mergedJugadores, mergedPartidos, state.reglas);
+
+      pendingXlsxPayload = {
+        jugadores: mergedJugadores,
+        partidos: mergedPartidos
+      };
+
+      renderXlsxPreview(simComp.ranking, normalizedPartidos.length, mergedJugadores.length, alerts);
+      statusEl.textContent = `✅ Listo: ${normalizedPartidos.length} partidos procesados con Gemini. Revisa el Top 3 y confirma.`;
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = '❌ Error al procesar el .xlsx con Gemini: ' + (err.message || err);
+      alert('Error al procesar el .xlsx con Gemini: ' + (err.message || err));
+    }
+  }
+
+  function renderXlsxPreview(rankingList, partidosCount, jugadoresCount, alerts) {
+    document.getElementById('xlsxPreviewBox').style.display = 'block';
+    document.getElementById('xlsxCountsBadge').textContent = `${partidosCount} partidos · ${jugadoresCount} jugadores`;
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const top3 = rankingList.slice(0, 3);
+    document.getElementById('xlsxTop3').innerHTML = top3.map((p, i) => `
+      <div class="top3-item">
+        <div style="font-size:0.82rem; color:var(--muted);">${medals[i] || '#' + (i + 1)} Puesto ${i + 1}</div>
+        <div style="font-weight:800; font-size:1rem; margin-top:2px;">${p.nombre}</div>
+        <div style="color:var(--accent); font-weight:700; font-size:0.88rem;">${p.rating} pts · ${p.pg}G/${p.pp}P</div>
+      </div>
+    `).join('');
+
+    if (!alerts || !alerts.length) {
+      document.getElementById('xlsxAlerts').innerHTML = `<span class="tag tag-ok">Todo limpio, sin alertas detectadas</span>`;
+    } else {
+      document.getElementById('xlsxAlerts').innerHTML = `
+        <span class="tag tag-lim">Alertas (${alerts.length})</span>
+        <ul class="alert-list">${alerts.map(a => `<li>${a}</li>`).join('')}</ul>
+      `;
+    }
+  }
+
+  function cancelXlsxPreview() {
+    pendingXlsxPayload = null;
+    document.getElementById('xlsxPreviewBox').style.display = 'none';
+    document.getElementById('xlsxStatusMsg').textContent = 'Carga cancelada.';
+  }
+
+  async function confirmXlsxToPostgres() {
+    if (!isAdmin || !pendingXlsxPayload) return;
+    const { jugadores, partidos } = pendingXlsxPayload;
+
+    if (sbClient) {
+      setStatus('warn', '⏳ Guardando datos del .xlsx en PostgreSQL...');
+      const jugPayload = jugadores.map(j => ({
+        id: j.id,
+        nombre: j.nombre,
+        categoria: j.categoria || '5ta',
+        activo: j.activo || 'Sí'
+      }));
+      const { error: errJug } = await sbClient.from('jugadores').upsert(jugPayload, { onConflict: 'nombre' });
+      if (errJug) return alert('Error guardando jugadores: ' + errJug.message);
+
+      const partPayload = partidos.map((p, idx) => ({
+        id: p.id,
+        numero: Number(p.numero || String(p.id).replace('part_', '') || (idx + 1)),
+        fecha: p.fecha,
+        fecha_iso: p.fechaIso || (p.fecha || '').slice(0, 10),
+        pareja_a: p.parejaA,
+        pareja_b: p.parejaB,
+        resultado: p.resultado,
+        juegos: p.juegos,
+        ganador: p.ganador,
+        sorpresa: p.sorpresa || 'No',
+        wo: p.wo || 'No',
+        acompanantes: p.acompanantes || ''
+      }));
+      const { error: errPart } = await sbClient.from('partidos').upsert(partPayload, { onConflict: 'id' });
+      if (errPart) return alert('Error guardando partidos: ' + errPart.message);
+
+      pendingXlsxPayload = null;
+      document.getElementById('xlsxPreviewBox').style.display = 'none';
+      await loadFromSupabase();
+      alert('Planilla .xlsx guardada y sincronizada en PostgreSQL.');
+    } else {
+      state.jugadores = jugadores;
+      state.partidos = partidos;
+      pendingXlsxPayload = null;
+      document.getElementById('xlsxPreviewBox').style.display = 'none';
+      localStorage.setItem('pr_plus_cache', JSON.stringify(state));
+      recalculateAll();
+      renderAll();
+    }
+  }
+
+  // ============================================================
+  // EXPORTAR EXCEL Y JSON
   // ============================================================
   function exportExcel() {
     const wb = XLSX.utils.book_new();
@@ -1708,47 +1993,6 @@
     a.href = URL.createObjectURL(blob);
     a.download = `padelrank_plus_backup_${new Date().toISOString().slice(0,10)}.json`;
     a.click();
-  }
-
-  async function importJson(ev) {
-    const file = ev.target.files[0];
-    if (!file) return;
-    const text = await file.text();
-    const data = JSON.parse(text);
-    if (!data.jugadores || !data.partidos) return alert('JSON no válido.');
-
-    if (sbClient) {
-      setStatus('warn', '⏳ Subiendo JSON a PostgreSQL...');
-      const jugPayload = data.jugadores.map(j => ({
-        id: j.id,
-        nombre: j.nombre,
-        categoria: j.categoria || '5ta',
-        activo: j.activo || 'Sí'
-      }));
-      await sbClient.from('jugadores').upsert(jugPayload, { onConflict: 'nombre' });
-
-      const partPayload = data.partidos.map((p, idx) => ({
-        id: p.id,
-        numero: Number(p.numero || String(p.id).replace('part_', '') || (idx + 1)),
-        fecha: p.fecha,
-        fecha_iso: p.fechaIso || (p.fecha || '').slice(0, 10),
-        pareja_a: p.parejaA,
-        pareja_b: p.parejaB,
-        resultado: p.resultado,
-        juegos: p.juegos,
-        ganador: p.ganador,
-        sorpresa: p.sorpresa || 'No',
-        wo: p.wo || 'No',
-        acompanantes: p.acompanantes || ''
-      }));
-      await sbClient.from('partidos').upsert(partPayload, { onConflict: 'id' });
-      await loadFromSupabase();
-      alert('JSON sincronizado con PostgreSQL.');
-    } else {
-      state = { ...state, ...data };
-      recalculateAll();
-      renderAll();
-    }
   }
 
   // ============================================================
