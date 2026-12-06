@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.3 PostgreSQL + Gemini XLSX)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.5 PostgreSQL + Gemini XLSX)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -248,10 +248,17 @@
 
     .preview-box {
       margin-top: 14px;
-      padding: 14px;
+      padding: 16px;
       border-radius: 10px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent-2);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .preview-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
     }
     .top3-grid {
       display: grid;
@@ -281,7 +288,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.3 · PostgreSQL + Gemini XLSX</span>
+        <span class="badge-ver">V9.5 · PostgreSQL + Gemini XLSX</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -364,19 +371,19 @@
       <div class="form-grid">
         <div>
           <label>N° Partido</label>
-          <input type="number" id="mNumero" min="1" />
+          <input type="number" id="mNumero" min="1" oninput="hideManualMatchPreview()" />
         </div>
         <div>
           <label>Fecha</label>
-          <input type="date" id="mFecha" />
+          <input type="date" id="mFecha" onchange="hideManualMatchPreview()" />
         </div>
         <div>
           <label>Marcador / Obs (ej: 6-4/6-3)</label>
-          <input type="text" id="mObs" placeholder="6-4/6-3" />
+          <input type="text" id="mObs" placeholder="6-4/6-3" oninput="hideManualMatchPreview()" />
         </div>
         <div>
           <label>¿Walkover (WO)?</label>
-          <select id="mWo">
+          <select id="mWo" onchange="hideManualMatchPreview()">
             <option value="No">No</option>
             <option value="Sí">Sí (WO)</option>
           </select>
@@ -386,44 +393,80 @@
       <div class="form-grid">
         <div>
           <label>Equipo A - Jugador 1</label>
-          <select id="mA1"></select>
+          <select id="mA1" onchange="hideManualMatchPreview()"></select>
         </div>
         <div>
           <label>Equipo A - Jugador 2</label>
-          <select id="mA2"></select>
+          <select id="mA2" onchange="hideManualMatchPreview()"></select>
         </div>
         <div>
           <label>Equipo B - Jugador 1</label>
-          <select id="mB1"></select>
+          <select id="mB1" onchange="hideManualMatchPreview()"></select>
         </div>
         <div>
           <label>Equipo B - Jugador 2</label>
-          <select id="mB2"></select>
+          <select id="mB2" onchange="hideManualMatchPreview()"></select>
         </div>
       </div>
 
       <div class="form-grid">
         <div>
           <label>Sets Equipo A</label>
-          <input type="number" id="mSetsA" min="0" max="3" value="2" />
+          <input type="number" id="mSetsA" min="0" max="3" value="2" oninput="hideManualMatchPreview()" />
         </div>
         <div>
           <label>Sets Equipo B</label>
-          <input type="number" id="mSetsB" min="0" max="3" value="0" />
+          <input type="number" id="mSetsB" min="0" max="3" value="0" oninput="hideManualMatchPreview()" />
         </div>
         <div>
           <label>Juegos Equipo A</label>
-          <input type="number" id="mJuegosA" min="0" max="50" value="12" />
+          <input type="number" id="mJuegosA" min="0" max="50" value="12" oninput="hideManualMatchPreview()" />
         </div>
         <div>
           <label>Juegos Equipo B</label>
-          <input type="number" id="mJuegosB" min="0" max="50" value="6" />
+          <input type="number" id="mJuegosB" min="0" max="50" value="6" oninput="hideManualMatchPreview()" />
         </div>
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn" onclick="saveMatch()">💾 Guardar Partido en PostgreSQL</button>
+        <button class="btn btn-blue" onclick="previewMatch()">👀 Previsualizar Partido antes de Publicar</button>
         <button id="btnCancelEdit" class="btn btn-sec" style="display:none;" onclick="resetMatchForm()">Cancelar Edición</button>
+      </div>
+
+      <!-- CAJA DE VISTA PREVIA ANTES DE PUBLICAR PARTIDO MANUAL -->
+      <div id="matchPreviewBox" class="preview-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:1rem;">🔍 Vista Previa antes de Publicar</h3>
+          <span id="matchPreviewBadge" class="tag tag-upd">Borrador sin guardar</span>
+        </div>
+
+        <div id="matchPreviewSummary" class="preview-summary-grid"></div>
+
+        <h4 style="margin:12px 0 6px; font-size:0.88rem; color:#cbd5e1;">📊 Impacto en Puntos de los 4 Jugadores</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Jugador</th>
+                <th>Equipo</th>
+                <th class="center">Resultado</th>
+                <th class="num">Rating Anterior</th>
+                <th class="num">Cambio</th>
+                <th class="num">Rating Nuevo</th>
+                <th class="center">Condición</th>
+              </tr>
+            </thead>
+            <tbody id="matchPreviewPlayersBody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:14px 0 6px; font-size:0.88rem; color:#cbd5e1;">🏆 Así quedaría el Top 3 del Ranking</h4>
+        <div id="matchPreviewTop3" class="top3-grid"></div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+          <button class="btn" onclick="confirmSaveMatch()">✅ Confirmar y Publicar en PostgreSQL</button>
+          <button class="btn btn-sec" onclick="hideManualMatchPreview()">✏️ Seguir Editando</button>
+        </div>
       </div>
     </div>
 
@@ -684,19 +727,23 @@
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0; font-size:1.1rem;">🤖 Carga Directa de Excel (.xlsx) con API de Gemini</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h2 style="margin:0; font-size:1.1rem;">🤖 Carga Directa de Excel (.xlsx) con API de Gemini</h2>
+        <span id="geminiDbBadge" class="tag tag-upd">Sincronizado con liga_config</span>
+      </div>
       <div class="form-grid">
         <div>
-          <label>Gemini API Key</label>
-          <input type="password" id="geminiApiKey" placeholder="AIza..." onchange="saveGeminiKey()" />
+          <label>Gemini API Key (guardada en PostgreSQL)</label>
+          <input type="password" id="geminiApiKey" placeholder="AIza..." onchange="saveGeminiKeyLocal()" />
         </div>
         <div>
           <label>Modelo Gemini</label>
-          <input type="text" id="geminiModel" value="gemini-3.8-flash" onchange="saveGeminiModel()" />
+          <input type="text" id="geminiModel" value="gemini-3.8-flash" onchange="saveGeminiModelLocal()" />
         </div>
       </div>
 
-      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+        <button class="btn" onclick="saveGeminiSettingsToPostgres()">💾 Guardar API Key y Modelo en PostgreSQL</button>
         <button class="btn btn-blue" onclick="exportExcel()">📥 Descargar Excel Completo (.xlsx)</button>
         <button class="btn btn-sec" onclick="exportJson()">📤 Exportar Respaldo (.json)</button>
         <label class="btn btn-warn admin-inline" style="margin:0; cursor:pointer;">
@@ -709,13 +756,14 @@
 
       <div id="xlsxPreviewBox" class="preview-box" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <h3 style="margin:0; font-size:1rem;">👀 Vista Previa Rápida (Top 3 + Alertas)</h3>
+          <h3 style="margin:0; font-size:1rem;">👀 Vista Previa antes de Publicar (.xlsx)</h3>
           <span id="xlsxCountsBadge" class="tag tag-upd"></span>
         </div>
         <div id="xlsxTop3" class="top3-grid"></div>
         <div id="xlsxAlerts"></div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-          <button class="btn" onclick="confirmXlsxToPostgres()">✅ Confirmar y Guardar en PostgreSQL</button>
+        <div id="xlsxMatchesPreviewWrap" style="margin-top:12px;"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+          <button class="btn" onclick="confirmXlsxToPostgres()">✅ Confirmar y Publicar en PostgreSQL</button>
           <button class="btn btn-sec" onclick="cancelXlsxPreview()">Cancelar</button>
         </div>
       </div>
@@ -787,6 +835,7 @@
   let sbClient = null;
   let isAdmin = sessionStorage.getItem('pr_plus_admin') || '';
   let pendingXlsxPayload = null;
+  let pendingManualMatchObj = null;
 
   let state = {
     reglas: {
@@ -795,7 +844,9 @@
       lossBase: 20,
       sorpresaPts: 30,
       limiteSemanal: 2,
-      revelacion: ''
+      revelacion: '',
+      geminiApiKey: '',
+      geminiModel: PRESET_GEMINI_MODEL
     },
     jugadores: [],
     partidos: [],
@@ -819,21 +870,44 @@
     return clean;
   }
 
+  function syncGeminiInputsFromState() {
+    const dbKey = (state.reglas.geminiApiKey || '').trim();
+    const localKey = (localStorage.getItem('pr_plus_gemini_key') || '').trim();
+    const effectiveKey = dbKey || localKey;
+
+    const dbModel = resolveGeminiModelName(state.reglas.geminiModel || localStorage.getItem('pr_plus_gemini_model'));
+
+    document.getElementById('geminiApiKey').value = effectiveKey;
+    document.getElementById('geminiModel').value = dbModel;
+
+    if (effectiveKey) localStorage.setItem('pr_plus_gemini_key', effectiveKey);
+    localStorage.setItem('pr_plus_gemini_model', dbModel);
+
+    const badge = document.getElementById('geminiDbBadge');
+    if (badge) {
+      if (dbKey) {
+        badge.className = 'tag tag-ok';
+        badge.textContent = '🔑 API Key cargada desde PostgreSQL';
+      } else {
+        badge.className = 'tag tag-lim';
+        badge.textContent = '⚠️ Sin API Key en PostgreSQL';
+      }
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('headerLogo').src = LOGO_SRC;
     setBackgroundLogo(LOGO_SRC);
     document.getElementById('sbUrl').value = DEFAULT_SB_URL;
     document.getElementById('sbKey').value = DEFAULT_SB_KEY;
-    document.getElementById('geminiApiKey').value = localStorage.getItem('pr_plus_gemini_key') || '';
-    const resolvedModel = resolveGeminiModelName(localStorage.getItem('pr_plus_gemini_model'));
-    document.getElementById('geminiModel').value = resolvedModel;
-    localStorage.setItem('pr_plus_gemini_model', resolvedModel);
+    syncGeminiInputsFromState();
     updateRoleUI();
 
     const cached = localStorage.getItem('pr_plus_cache');
     if (cached) {
       try {
         state = { ...state, ...JSON.parse(cached) };
+        syncGeminiInputsFromState();
         recalculateAll();
         renderAll();
       } catch (e) {}
@@ -849,16 +923,52 @@
     }
   });
 
-  function saveGeminiKey() {
+  function saveGeminiKeyLocal() {
     const k = (document.getElementById('geminiApiKey').value || '').trim();
     document.getElementById('geminiApiKey').value = k;
+    state.reglas.geminiApiKey = k;
     localStorage.setItem('pr_plus_gemini_key', k);
   }
 
-  function saveGeminiModel() {
+  function saveGeminiModelLocal() {
     const m = resolveGeminiModelName(document.getElementById('geminiModel').value);
     document.getElementById('geminiModel').value = m;
+    state.reglas.geminiModel = m;
     localStorage.setItem('pr_plus_gemini_model', m);
+  }
+
+  async function saveGeminiSettingsToPostgres() {
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    saveGeminiKeyLocal();
+    saveGeminiModelLocal();
+
+    const apiKey = state.reglas.geminiApiKey;
+    const model = state.reglas.geminiModel;
+
+    if (!sbClient) {
+      localStorage.setItem('pr_plus_cache', JSON.stringify(state));
+      return alert('Guardado localmente (sin conexión activa a Supabase).');
+    }
+
+    const { error } = await sbClient.from('liga_config').upsert({
+      id: 'liga_2026',
+      nombre: state.reglas.nombre || 'Ranking Sepultureros',
+      win_base: Number(state.reglas.winBase ?? 100),
+      loss_base: Number(state.reglas.lossBase ?? 20),
+      sorpresa_pts: Number(state.reglas.sorpresaPts ?? 30),
+      limite_semanal: Number(state.reglas.limiteSemanal ?? 2),
+      revelacion: state.reglas.revelacion || '',
+      gemini_api_key: apiKey,
+      gemini_model: model,
+      updated_at: new Date().toISOString()
+    });
+
+    if (error) {
+      return alert('Error guardando configuración de Gemini en PostgreSQL: ' + error.message);
+    }
+
+    await loadFromSupabase();
+    alert('✅ API Key y modelo de Gemini guardados en PostgreSQL (liga_config).');
   }
 
   function setStatus(type, text) {
@@ -903,7 +1013,7 @@
       if (partRes.error) throw partRes.error;
       if (notRes.error) throw notRes.error;
 
-      // Lectura opcional de partidos_historial (no rompe si aún no ejecutas el SQL)
+      // Lectura opcional de partidos_historial
       const histRes = await sbClient
         .from('partidos_historial')
         .select('*')
@@ -919,9 +1029,13 @@
           lossBase: Number(cfgRes.data.loss_base ?? 20),
           sorpresaPts: Number(cfgRes.data.sorpresa_pts ?? 30),
           limiteSemanal: Number(cfgRes.data.limite_semanal ?? 2),
-          revelacion: cfgRes.data.revelacion || ''
+          revelacion: cfgRes.data.revelacion || '',
+          geminiApiKey: (cfgRes.data.gemini_api_key || '').trim(),
+          geminiModel: resolveGeminiModelName(cfgRes.data.gemini_model)
         };
       }
+
+      syncGeminiInputsFromState();
 
       state.jugadores = (jugRes.data || []).map(j => ({
         id: j.id,
@@ -957,7 +1071,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.3 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.5 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1069,7 +1183,7 @@
       const ajA = sorpresa ? (winA ? sorpBonus : -sorpBonus) : 0;
       const ajB = sorpresa ? (!winA ? sorpBonus : -sorpBonus) : 0;
 
-      // Alineación con el Excel: cuando el perdedor cae por sorpresa (0-2 o 1-2), su puntaje base se reemplaza por -sorpBonus (-30 fijo)
+      // Cuando el perdedor cae por sorpresa (0-2 o 1-2), su puntaje base se reemplaza por -sorpBonus (-30 fijo)
       const effBaseA = (!winA && sorpresa && !isWO) ? 0 : baseA;
       const effBaseB = (winA && sorpresa && !isWO) ? 0 : baseB;
 
@@ -1488,10 +1602,9 @@
   }
 
   // ============================================================
-  // OPERACIONES CRUD EN POSTGRESQL (SUPABASE)
+  // VISTA PREVIA Y OPERACIONES CRUD DE PARTIDOS EN POSTGRESQL
   // ============================================================
-  async function saveMatch() {
-    if (!isAdmin) return alert('Inicia sesión como Admin.');
+  function buildMatchFormObject() {
     const editId = document.getElementById('editMatchId').value;
     const numero = parseInt(document.getElementById('mNumero').value, 10);
     const fechaIso = document.getElementById('mFecha').value;
@@ -1503,8 +1616,17 @@
     const b1 = document.getElementById('mB1').value;
     const b2 = document.getElementById('mB2').value;
 
+    if (!Number.isFinite(numero) || numero <= 0) {
+      alert('Ingresa un número de partido válido.');
+      return null;
+    }
+    if (!fechaIso) {
+      alert('Selecciona la fecha del partido.');
+      return null;
+    }
     if (new Set([a1, a2, b1, b2]).size < 4) {
-      return alert('Los 4 jugadores del partido deben ser distintos.');
+      alert('Los 4 jugadores del partido deben ser distintos.');
+      return null;
     }
 
     const sA = parseInt(document.getElementById('mSetsA').value, 10) || 0;
@@ -1516,7 +1638,7 @@
     const id = editId || `part_${numero}`;
     const fechaStr = obs ? `${fechaIso} (${obs})` : fechaIso;
 
-    const matchObj = {
+    return {
       id,
       numero,
       fecha: fechaStr,
@@ -1530,6 +1652,93 @@
       wo,
       acompanantes: ''
     };
+  }
+
+  function hideManualMatchPreview() {
+    pendingManualMatchObj = null;
+    const box = document.getElementById('matchPreviewBox');
+    if (box) box.style.display = 'none';
+  }
+
+  function previewMatch() {
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    const matchObj = buildMatchFormObject();
+    if (!matchObj) return;
+
+    const isEditing = Boolean(document.getElementById('editMatchId').value);
+    const simulatedMatches = [...state.partidos];
+    const idx = simulatedMatches.findIndex(p => p.id === matchObj.id);
+    if (idx >= 0) simulatedMatches[idx] = matchObj;
+    else simulatedMatches.push(matchObj);
+
+    const simComp = computeFromDatasets(state.jugadores, simulatedMatches, state.reglas);
+    const simMatchDetail = simComp.partidosDetalle.find(p => p.id === matchObj.id) || matchObj;
+    const simAuditRows = simComp.auditoria.filter(a => Number(a.numero) === Number(matchObj.numero));
+
+    pendingManualMatchObj = matchObj;
+
+    document.getElementById('matchPreviewBadge').textContent = isEditing
+      ? `Editando Partido #${matchObj.numero} (sin guardar)`
+      : `Nuevo Partido #${matchObj.numero} (sin guardar)`;
+
+    document.getElementById('matchPreviewSummary').innerHTML = `
+      <div class="top3-item">
+        <div class="kpi-label">Partido y Fecha</div>
+        <div style="font-weight:800; margin-top:2px;">#${matchObj.numero} · ${matchObj.fecha}</div>
+        <div class="kpi-sub">Semana ISO ${simMatchDetail.semana ?? '-'} ${matchObj.wo === 'Sí' ? '· Walkover (WO)' : ''}</div>
+      </div>
+      <div class="top3-item">
+        <div class="kpi-label">Enfrentamiento</div>
+        <div style="font-weight:700; margin-top:2px;">${matchObj.ganador === 'A' ? '🏆 ' : ''}${matchObj.parejaA}</div>
+        <div style="font-weight:700;">${matchObj.ganador === 'B' ? '🏆 ' : ''}${matchObj.parejaB}</div>
+      </div>
+      <div class="top3-item">
+        <div class="kpi-label">Marcador y Reglas</div>
+        <div style="font-weight:800; margin-top:2px;">Sets ${matchObj.resultado} · Juegos ${matchObj.juegos}</div>
+        <div class="kpi-sub">
+          Sorpresa: <strong>${simMatchDetail.sorpresaCalc || 'No'}</strong> ·
+          Acompañantes: <strong>${simMatchDetail.acompCalc || 'Ninguno'}</strong>
+        </div>
+      </div>
+    `;
+
+    const teamAPlayers = matchObj.parejaA.split('/').map(s => s.trim());
+    document.getElementById('matchPreviewPlayersBody').innerHTML = simAuditRows.map(a => {
+      const teamLabel = teamAPlayers.includes(a.jugador) ? 'Equipo A' : 'Equipo B';
+      const diff = a.finalPts;
+      const diffStr = a.computa ? (diff > 0 ? `+${diff}` : `${diff}`) : '0';
+      const diffColor = !a.computa ? 'var(--muted)' : (diff >= 0 ? 'var(--accent)' : 'var(--danger)');
+      return `
+        <tr>
+          <td><strong>${a.jugador}</strong></td>
+          <td>${teamLabel}</td>
+          <td class="center">${a.resultado}</td>
+          <td class="num">${a.rPrev}</td>
+          <td class="num" style="color:${diffColor}; font-weight:700;">${diffStr}</td>
+          <td class="num"><strong>${a.rPost}</strong></td>
+          <td class="center">${a.computa ? '<span class="tag tag-ok">Puntúa</span>' : '<span class="tag tag-acomp">Acompañante (Límite)</span>'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const medals = ['🥇', '🥈', '🥉'];
+    document.getElementById('matchPreviewTop3').innerHTML = simComp.ranking.slice(0, 3).map((p, i) => `
+      <div class="top3-item">
+        <div style="font-size:0.82rem; color:var(--muted);">${medals[i] || '#' + (i + 1)} Puesto ${i + 1}</div>
+        <div style="font-weight:800; font-size:1rem; margin-top:2px;">${p.nombre}</div>
+        <div style="color:var(--accent); font-weight:700; font-size:0.88rem;">${p.rating} pts · ${p.pg}G/${p.pp}P</div>
+      </div>
+    `).join('');
+
+    const box = document.getElementById('matchPreviewBox');
+    box.style.display = 'block';
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function confirmSaveMatch() {
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    const matchObj = pendingManualMatchObj || buildMatchFormObject();
+    if (!matchObj) return;
 
     if (sbClient) {
       const { error } = await sbClient.from('partidos').upsert({
@@ -1549,7 +1758,7 @@
       if (error) return alert('Error guardando en PostgreSQL: ' + error.message);
       await loadFromSupabase();
     } else {
-      const idx = state.partidos.findIndex(p => p.id === id);
+      const idx = state.partidos.findIndex(p => p.id === matchObj.id);
       if (idx >= 0) state.partidos[idx] = matchObj;
       else state.partidos.push(matchObj);
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
@@ -1562,6 +1771,7 @@
   function editMatch(id) {
     const m = state.partidos.find(p => p.id === id);
     if (!m) return;
+    hideManualMatchPreview();
     document.getElementById('editMatchId').value = m.id;
     document.getElementById('formMatchTitle').textContent = `✏️ Editando Partido #${m.numero}`;
     document.getElementById('btnCancelEdit').style.display = 'inline-block';
@@ -1589,6 +1799,7 @@
   }
 
   function resetMatchForm() {
+    hideManualMatchPreview();
     document.getElementById('editMatchId').value = '';
     document.getElementById('formMatchTitle').textContent = '➕ Registrar Nuevo Partido';
     document.getElementById('btnCancelEdit').style.display = 'none';
@@ -1707,7 +1918,9 @@
       lossBase: parseInt(document.getElementById('cfgLossBase').value, 10) || 20,
       sorpresaPts: parseInt(document.getElementById('cfgSorpresa').value, 10) || 30,
       limiteSemanal: parseInt(document.getElementById('cfgLimite').value, 10) || 2,
-      revelacion: document.getElementById('cfgRevelacion').value.trim()
+      revelacion: document.getElementById('cfgRevelacion').value.trim(),
+      geminiApiKey: (state.reglas.geminiApiKey || localStorage.getItem('pr_plus_gemini_key') || '').trim(),
+      geminiModel: resolveGeminiModelName(state.reglas.geminiModel || localStorage.getItem('pr_plus_gemini_model'))
     };
 
     if (sbClient) {
@@ -1719,6 +1932,8 @@
         sorpresa_pts: cfg.sorpresaPts,
         limite_semanal: cfg.limiteSemanal,
         revelacion: cfg.revelacion,
+        gemini_api_key: cfg.geminiApiKey,
+        gemini_model: cfg.geminiModel,
         updated_at: new Date().toISOString()
       });
       if (error) return alert('Error guardando configuración: ' + error.message);
@@ -1760,14 +1975,16 @@
       return alert('Selecciona un archivo Excel válido (.xlsx o .xls).');
     }
 
-    const apiKey = (document.getElementById('geminiApiKey').value || '').trim();
-    const model = resolveGeminiModelName(document.getElementById('geminiModel').value);
+    const inputKey = (document.getElementById('geminiApiKey').value || '').trim();
+    const apiKey = inputKey || (state.reglas.geminiApiKey || '').trim();
+    const model = resolveGeminiModelName(document.getElementById('geminiModel').value || state.reglas.geminiModel);
+    document.getElementById('geminiApiKey').value = apiKey;
     document.getElementById('geminiModel').value = model;
-    saveGeminiKey();
-    saveGeminiModel();
+    saveGeminiKeyLocal();
+    saveGeminiModelLocal();
 
     if (!apiKey) {
-      return alert('Ingresa primero tu Gemini API Key en este bloque.');
+      return alert('No hay Gemini API Key configurada. Ingrésala y presiona "Guardar API Key y Modelo en PostgreSQL".');
     }
 
     const statusEl = document.getElementById('xlsxStatusMsg');
@@ -1973,11 +2190,12 @@
 
       pendingXlsxPayload = {
         jugadores: mergedJugadores,
-        partidos: mergedPartidos
+        partidos: mergedPartidos,
+        parsedPartidos: normalizedPartidos
       };
 
-      renderXlsxPreview(simComp.ranking, normalizedPartidos.length, mergedJugadores.length, alerts);
-      statusEl.textContent = `✅ Listo: ${normalizedPartidos.length} partidos validados con Gemini (${model}). Revisa el Top 3 y confirma.`;
+      renderXlsxPreview(simComp.ranking, normalizedPartidos, mergedJugadores.length, alerts);
+      statusEl.textContent = `✅ Listo: ${normalizedPartidos.length} partidos validados con Gemini (${model}). Revisa la vista previa y confirma.`;
     } catch (err) {
       console.error(err);
       statusEl.textContent = '❌ Error al procesar el .xlsx con Gemini: ' + (err.message || err);
@@ -1985,9 +2203,9 @@
     }
   }
 
-  function renderXlsxPreview(rankingList, partidosCount, jugadoresCount, alerts) {
+  function renderXlsxPreview(rankingList, parsedPartidos, jugadoresCount, alerts) {
     document.getElementById('xlsxPreviewBox').style.display = 'block';
-    document.getElementById('xlsxCountsBadge').textContent = `${partidosCount} partidos · ${jugadoresCount} jugadores`;
+    document.getElementById('xlsxCountsBadge').textContent = `${parsedPartidos.length} partidos · ${jugadoresCount} jugadores`;
 
     const medals = ['🥇', '🥈', '🥉'];
     const top3 = rankingList.slice(0, 3);
@@ -2007,6 +2225,44 @@
         <ul class="alert-list">${alerts.map(a => `<li>${a}</li>`).join('')}</ul>
       `;
     }
+
+    const existingIds = new Set(state.partidos.map(p => String(p.id)));
+    const recentRows = [...parsedPartidos].sort((a, b) => Number(b.numero) - Number(a.numero));
+    document.getElementById('xlsxMatchesPreviewWrap').innerHTML = `
+      <details open>
+        <summary style="cursor:pointer; font-weight:700; font-size:0.88rem; color:#cbd5e1; margin-bottom:8px;">
+          📋 Detalle de partidos leídos del Excel (${recentRows.length})
+        </summary>
+        <div class="table-wrap" style="max-height:260px;">
+          <table>
+            <thead>
+              <tr>
+                <th class="center">#</th>
+                <th>Fecha</th>
+                <th>Equipo A</th>
+                <th>Equipo B</th>
+                <th class="center">Sets</th>
+                <th class="center">Juegos</th>
+                <th class="center">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${recentRows.map(m => `
+                <tr>
+                  <td class="center"><strong>#${m.numero}</strong></td>
+                  <td>${m.fecha}</td>
+                  <td>${m.ganador === 'A' ? '🏆 ' : ''}${m.parejaA}</td>
+                  <td>${m.ganador === 'B' ? '🏆 ' : ''}${m.parejaB}</td>
+                  <td class="center">${m.resultado}</td>
+                  <td class="center">${m.juegos}</td>
+                  <td class="center">${existingIds.has(String(m.id)) ? '<span class="tag tag-upd">Actualizar</span>' : '<span class="tag tag-ok">Nuevo</span>'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    `;
   }
 
   function cancelXlsxPreview() {
