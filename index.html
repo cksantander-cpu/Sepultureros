@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.5 PostgreSQL + Gemini XLSX)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.6 PostgreSQL + Gemini XLSX + Votación)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -217,6 +217,7 @@
       font-size: 0.88rem;
     }
     .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-sec { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
     .btn-blue { background: var(--accent-2); color: #fff; }
     .btn-warn { background: var(--warn); color: #1f2937; }
@@ -277,6 +278,42 @@
       padding-left: 18px;
       font-size: 0.84rem;
     }
+
+    /* Estilos específicos Votación */
+    .vote-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .vote-card {
+      background: rgba(31, 41, 55, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .vote-card h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      color: #f9fafb;
+    }
+    .vote-card p {
+      margin: 0 0 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .bar-wrap {
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 999px;
+      height: 8px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-fill {
+      background: linear-gradient(90deg, var(--plus), var(--accent));
+      height: 100%;
+      border-radius: 999px;
+    }
   </style>
 </head>
 <body>
@@ -288,7 +325,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.5 · PostgreSQL + Gemini XLSX</span>
+        <span class="badge-ver">V9.6 · PostgreSQL + Gemini XLSX + Votación</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -301,9 +338,10 @@
 </header>
 
 <nav id="mainNav">
-  <!-- 4 pestañas públicas para espectadores -->
+  <!-- 5 pestañas públicas para espectadores -->
   <button class="active" data-tab="ranking" onclick="switchTab('ranking')">🏆 Ranking</button>
   <button data-tab="partidos" onclick="switchTab('partidos')">🎾 Partidos</button>
+  <button data-tab="votacion" onclick="switchTab('votacion')">🗳️ Votación</button>
   <button data-tab="premios" onclick="switchTab('premios')">🏅 Premios</button>
   <button data-tab="noticias" onclick="switchTab('noticias')">📰 Noticias</button>
 
@@ -494,6 +532,118 @@
           </thead>
           <tbody id="tbodyPartidos"></tbody>
         </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB NUEVA: VOTACIÓN FIN DE TEMPORADA -->
+  <section id="tab-votacion" class="section">
+    <!-- Panel Admin de Control y Edición de Categorías -->
+    <div class="card admin-only">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.05rem;">👑 Control Admin de Votación (Premios y Diplomas)</h2>
+          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Abre o cierra la urna, decide si los espectadores ven los resultados en vivo o solo tú, y edita las categorías.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnToggleVoteOpen" class="btn btn-sm" onclick="toggleVotacionAbierta()">🟢 Votación Abierta</button>
+          <button id="btnToggleVoteResults" class="btn btn-sec btn-sm" onclick="toggleVotacionResultados()">🙈 Resultados Ocultos al Público</button>
+          <button class="btn btn-danger btn-sm" onclick="resetAllVotes()">🗑️ Reiniciar Votos (0)</button>
+        </div>
+      </div>
+
+      <input type="hidden" id="editCatId" value="" />
+      <div class="form-grid">
+        <div>
+          <label>Orden</label>
+          <input type="number" id="catOrden" min="1" value="1" />
+        </div>
+        <div>
+          <label>Título de la categoría / pregunta</label>
+          <input type="text" id="catTitulo" placeholder="Ej: 💩 El wn más malo" />
+        </div>
+        <div>
+          <label>Descripción / bajada (opcional)</label>
+          <input type="text" id="catDesc" placeholder="Ej: Donde juegue es malo" />
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-blue btn-sm" onclick="saveVotacionCategoria()">💾 Guardar Categoría</button>
+        <button id="btnCancelCatEdit" class="btn btn-sec btn-sm" style="display:none;" onclick="resetCatForm()">Cancelar</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">Orden</th>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th class="center">Estado</th>
+              <th class="center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyAdminCategorias"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Urna Pública para los Jugadores -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; font-size:1.15rem;">🗳️ Votación Oficial · Premios Sepultureros</h2>
+          <p style="margin:4px 0 0; font-size:0.84rem; color:var(--muted);">Elige a tu candidato en cada categoría para la entrega de premios y diplomas. Un voto por dispositivo.</p>
+        </div>
+        <span id="voteStatusBadge" class="tag tag-ok">🟢 Urna Abierta</span>
+      </div>
+
+      <div id="alreadyVotedBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
+        <div>
+          <strong>✅ ¡Ya registraste tu voto desde este dispositivo!</strong> Gracias por participar en los premios Sepultureros.
+        </div>
+      </div>
+
+      <div id="voteFormWrap">
+        <div style="max-width:340px; margin-bottom:12px;">
+          <label>Tu nombre o apodo (opcional)</label>
+          <input type="text" id="voterNameInput" placeholder="Ej: Mauro / Anónimo" />
+        </div>
+
+        <div id="voteCategoriesGrid" class="vote-grid"></div>
+
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+          <button id="btnSubmitVote" class="btn" onclick="submitUserVote()">🚀 Enviar Mi Votación</button>
+          <span id="voteHelperMsg" style="font-size:0.82rem; color:var(--muted);"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resultados (siempre visibles para Admin; para público según configuración) -->
+    <div id="voteResultsCard" class="card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">📊 Conteo de Votos en Tiempo Real</h2>
+          <p id="voteResultsSub" style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);"></p>
+        </div>
+        <button class="btn btn-sec btn-sm" onclick="loadFromSupabase()">🔄 Actualizar Votos</button>
+      </div>
+      <div id="voteResultsGrid" class="vote-grid"></div>
+
+      <div class="admin-only" style="margin-top:16px;">
+        <h3 style="font-size:0.95rem; margin-bottom:8px;">📋 Detalle de papeletas recibidas (Solo Admin)</h3>
+        <div class="table-wrap" style="max-height:240px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Votante</th>
+                <th>Elecciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyVoteBallots"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -830,7 +980,7 @@
   const DEFAULT_SB_URL = savedUrl.endsWith('.supabase.co') ? savedUrl : PRESET_SB_URL;
   const DEFAULT_SB_KEY = (localStorage.getItem('pr_plus_sb_key') || '').trim() || PRESET_SB_KEY;
 
-  const PUBLIC_TABS = ['ranking', 'partidos', 'premios', 'noticias'];
+  const PUBLIC_TABS = ['ranking', 'partidos', 'votacion', 'premios', 'noticias'];
 
   let sbClient = null;
   let isAdmin = sessionStorage.getItem('pr_plus_admin') || '';
@@ -846,12 +996,16 @@
       limiteSemanal: 2,
       revelacion: '',
       geminiApiKey: '',
-      geminiModel: PRESET_GEMINI_MODEL
+      geminiModel: PRESET_GEMINI_MODEL,
+      votacionAbierta: true,
+      votacionMostrarResultados: false
     },
     jugadores: [],
     partidos: [],
     noticias: [],
-    historial: []
+    historial: [],
+    votacionCategorias: [],
+    votacionVotos: []
   };
 
   let computed = {
@@ -861,6 +1015,15 @@
     semanal: [],
     semanasList: []
   };
+
+  function getDeviceVoteToken() {
+    let tok = localStorage.getItem('pr_plus_device_token');
+    if (!tok) {
+      tok = 'dev_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+      localStorage.setItem('pr_plus_device_token', tok);
+    }
+    return tok;
+  }
 
   function resolveGeminiModelName(rawVal) {
     const clean = (rawVal || '').trim().replace(/^models\//i, '');
@@ -1013,14 +1176,16 @@
       if (partRes.error) throw partRes.error;
       if (notRes.error) throw notRes.error;
 
-      // Lectura opcional de partidos_historial
-      const histRes = await sbClient
-        .from('partidos_historial')
-        .select('*')
-        .order('id', { ascending: false })
-        .limit(200);
+      // Lectura opcional de partidos_historial y tablas de votación
+      const [histRes, vCatRes, vVotRes] = await Promise.all([
+        sbClient.from('partidos_historial').select('*').order('id', { ascending: false }).limit(200),
+        sbClient.from('votacion_categorias').select('*').order('orden', { ascending: true }),
+        sbClient.from('votacion_votos').select('*').order('created_at', { ascending: false })
+      ]);
 
       state.historial = histRes.error ? [] : (histRes.data || []);
+      state.votacionCategorias = vCatRes.error ? [] : (vCatRes.data || []);
+      state.votacionVotos = vVotRes.error ? [] : (vVotRes.data || []);
 
       if (cfgRes.data) {
         state.reglas = {
@@ -1031,7 +1196,9 @@
           limiteSemanal: Number(cfgRes.data.limite_semanal ?? 2),
           revelacion: cfgRes.data.revelacion || '',
           geminiApiKey: (cfgRes.data.gemini_api_key || '').trim(),
-          geminiModel: resolveGeminiModelName(cfgRes.data.gemini_model)
+          geminiModel: resolveGeminiModelName(cfgRes.data.gemini_model),
+          votacionAbierta: cfgRes.data.votacion_abierta !== false,
+          votacionMostrarResultados: Boolean(cfgRes.data.votacion_mostrar_resultados)
         };
       }
 
@@ -1071,7 +1238,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.5 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.6 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1183,7 +1350,6 @@
       const ajA = sorpresa ? (winA ? sorpBonus : -sorpBonus) : 0;
       const ajB = sorpresa ? (!winA ? sorpBonus : -sorpBonus) : 0;
 
-      // Cuando el perdedor cae por sorpresa (0-2 o 1-2), su puntaje base se reemplaza por -sorpBonus (-30 fijo)
       const effBaseA = (!winA && sorpresa && !isWO) ? 0 : baseA;
       const effBaseB = (winA && sorpresa && !isWO) ? 0 : baseB;
 
@@ -1303,6 +1469,7 @@
     renderRanking();
     renderMatchFormSelects();
     renderPartidos();
+    renderVotacion();
     renderSemanalFilter();
     renderSemanal();
     renderAuditoria();
@@ -1415,6 +1582,285 @@
           </td>
         </tr>
       `).join('');
+  }
+
+  // ============================================================
+  // MÓDULO VOTACIÓN FIN DE TEMPORADA
+  // ============================================================
+  function renderVotacion() {
+    const abiertas = state.reglas.votacionAbierta !== false;
+    const mostrarPublico = Boolean(state.reglas.votacionMostrarResultados);
+
+    // Botones Admin
+    const btnOpen = document.getElementById('btnToggleVoteOpen');
+    if (btnOpen) {
+      btnOpen.textContent = abiertas ? '🟢 Votación Abierta (Clic para cerrar)' : '🔴 Votación Cerrada (Clic para abrir)';
+      btnOpen.className = abiertas ? 'btn btn-sm' : 'btn btn-danger btn-sm';
+    }
+    const btnRes = document.getElementById('btnToggleVoteResults');
+    if (btnRes) {
+      btnRes.textContent = mostrarPublico ? '👁️ Resultados Visibles al Público' : '🙈 Resultados Ocultos al Público';
+      btnRes.className = mostrarPublico ? 'btn btn-blue btn-sm' : 'btn btn-sec btn-sm';
+    }
+
+    // Tabla Admin de Categorías
+    const catsAll = [...(state.votacionCategorias || [])].sort((a, b) => Number(a.orden) - Number(b.orden));
+    const tbodyAdminCat = document.getElementById('tbodyAdminCategorias');
+    if (tbodyAdminCat) {
+      if (!catsAll.length) {
+        tbodyAdminCat.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No hay categorías cargadas. Ejecuta el SQL de votación en Supabase o crea una arriba.</td></tr>`;
+      } else {
+        tbodyAdminCat.innerHTML = catsAll.map(c => `
+          <tr>
+            <td class="center"><strong>${c.orden}</strong></td>
+            <td><strong>${c.titulo}</strong></td>
+            <td>${c.descripcion || '-'}</td>
+            <td class="center">${c.activa ? '<span class="tag tag-ok">Activa</span>' : '<span class="tag tag-acomp">Oculta</span>'}</td>
+            <td class="center">
+              <button class="btn btn-warn btn-sm" onclick="editVotacionCategoria('${c.id}')">✏️</button>
+              <button class="btn btn-sec btn-sm" onclick="toggleVotacionCategoriaActiva('${c.id}')">${c.activa ? 'Ocultar' : 'Activar'}</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteVotacionCategoria('${c.id}')">🗑️</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // Urna Pública
+    const statusBadge = document.getElementById('voteStatusBadge');
+    statusBadge.className = abiertas ? 'tag tag-ok' : 'tag tag-acomp';
+    statusBadge.textContent = abiertas ? '🟢 Urna Abierta' : '🔴 Urna Cerrada';
+
+    const deviceToken = getDeviceVoteToken();
+    const alreadyVoted = localStorage.getItem('pr_plus_voted_done') === '1' ||
+      (state.votacionVotos || []).some(v => v.device_token === deviceToken);
+
+    const votedBanner = document.getElementById('alreadyVotedBanner');
+    const formWrap = document.getElementById('voteFormWrap');
+
+    if (alreadyVoted && !isAdmin) {
+      votedBanner.style.display = 'flex';
+      formWrap.style.display = 'none';
+    } else {
+      votedBanner.style.display = alreadyVoted ? 'flex' : 'none';
+      formWrap.style.display = abiertas ? 'block' : 'none';
+    }
+
+    const activeCats = catsAll.filter(c => c.activa !== false);
+    const activePlayers = state.jugadores.filter(j => j.activo !== 'No').map(j => j.nombre).sort();
+    const playerOpts = ['<option value="">-- Selecciona un jugador --</option>']
+      .concat(activePlayers.map(n => `<option value="${n}">${n}</option>`)).join('');
+
+    const grid = document.getElementById('voteCategoriesGrid');
+    if (!activeCats.length) {
+      grid.innerHTML = `<p style="color:var(--muted);">Aún no hay categorías publicadas.</p>`;
+    } else {
+      grid.innerHTML = activeCats.map((c, idx) => `
+        <div class="vote-card">
+          <h3>${idx + 1}. ${c.titulo}</h3>
+          <p>${c.descripcion || 'Elige al candidato de la liga'}</p>
+          <select class="vote-select" data-cat-id="${c.id}">
+            ${playerOpts}
+          </select>
+        </div>
+      `).join('');
+    }
+
+    // Resultados
+    const resultsCard = document.getElementById('voteResultsCard');
+    if (isAdmin || mostrarPublico) {
+      resultsCard.style.display = 'block';
+      const totalVotos = (state.votacionVotos || []).length;
+      document.getElementById('voteResultsSub').textContent =
+        `Total de papeletas recibidas: ${totalVotos} ${!mostrarPublico && isAdmin ? '(Actualmente oculto para espectadores)' : ''}`;
+
+      document.getElementById('voteResultsGrid').innerHTML = activeCats.map(c => {
+        const counts = {};
+        let validForCat = 0;
+        (state.votacionVotos || []).forEach(v => {
+          const pick = v.respuestas && v.respuestas[c.id];
+          if (pick) {
+            counts[pick] = (counts[pick] || 0) + 1;
+            validForCat += 1;
+          }
+        });
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const topList = sorted.slice(0, 4).map(([name, cnt], idx) => {
+          const pct = validForCat > 0 ? Math.round((cnt / validForCat) * 100) : 0;
+          return `
+            <div style="margin-top:8px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.83rem;">
+                <span>${idx === 0 ? '🏆 ' : ''}${name}</span>
+                <strong>${cnt} voto${cnt === 1 ? '' : 's'} (${pct}%)</strong>
+              </div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="vote-card">
+            <h3>${c.titulo}</h3>
+            ${topList || '<p style="margin-top:6px;">Sin votos registrados aún.</p>'}
+          </div>
+        `;
+      }).join('');
+
+      const catTitleMap = Object.fromEntries(catsAll.map(c => [c.id, c.titulo]));
+      const tbodyBallots = document.getElementById('tbodyVoteBallots');
+      if (tbodyBallots) {
+        tbodyBallots.innerHTML = (state.votacionVotos || []).map(v => {
+          const dt = v.created_at ? new Date(v.created_at).toLocaleString('es-CL') : '-';
+          const picks = Object.entries(v.respuestas || {})
+            .map(([cid, pl]) => `${catTitleMap[cid] || cid}: ${pl}`)
+            .join(' | ');
+          return `
+            <tr>
+              <td>${dt}</td>
+              <td><strong>${v.votante || 'Anónimo'}</strong></td>
+              <td style="white-space:normal; min-width:300px;">${picks || '-'}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    } else {
+      resultsCard.style.display = 'none';
+    }
+  }
+
+  async function submitUserVote() {
+    if (state.reglas.votacionAbierta === false) {
+      return alert('La votación está cerrada.');
+    }
+    const selects = Array.from(document.querySelectorAll('.vote-select'));
+    if (!selects.length) return;
+
+    const respuestas = {};
+    let missing = 0;
+    selects.forEach(sel => {
+      const catId = sel.dataset.catId;
+      const val = (sel.value || '').trim();
+      if (!val) missing += 1;
+      else respuestas[catId] = val;
+    });
+
+    if (missing > 0) {
+      return alert(`Te faltan ${missing} categoría(s) por elegir antes de enviar tu voto.`);
+    }
+
+    const votante = (document.getElementById('voterNameInput').value || '').trim() || 'Anónimo';
+    const deviceToken = getDeviceVoteToken();
+
+    if (!sbClient) {
+      return alert('No hay conexión activa con PostgreSQL.');
+    }
+
+    const btn = document.getElementById('btnSubmitVote');
+    btn.disabled = true;
+    btn.textContent = '⏳ Enviando voto...';
+
+    const { error } = await sbClient.from('votacion_votos').insert({
+      id: 'vot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      votante,
+      device_token: deviceToken,
+      respuestas
+    });
+
+    btn.disabled = false;
+    btn.textContent = '🚀 Enviar Mi Votación';
+
+    if (error) {
+      return alert('Error al registrar tu voto: ' + error.message);
+    }
+
+    localStorage.setItem('pr_plus_voted_done', '1');
+    await loadFromSupabase();
+    alert('✅ ¡Voto registrado! Nos vemos mañana en la entrega de premios y diplomas.');
+  }
+
+  async function saveVotacionCategoria() {
+    if (!isAdmin) return alert('Inicia sesión como Admin.');
+    const editId = document.getElementById('editCatId').value;
+    const orden = parseInt(document.getElementById('catOrden').value, 10) || 1;
+    const titulo = document.getElementById('catTitulo').value.trim();
+    const descripcion = document.getElementById('catDesc').value.trim();
+    if (!titulo) return alert('Escribe el título de la categoría.');
+
+    const id = editId || ('cat_' + Date.now());
+    const prev = state.votacionCategorias.find(c => c.id === id);
+
+    if (sbClient) {
+      const { error } = await sbClient.from('votacion_categorias').upsert({
+        id,
+        orden,
+        titulo,
+        descripcion,
+        activa: prev ? prev.activa : true
+      });
+      if (error) return alert('Error guardando categoría: ' + error.message);
+      resetCatForm();
+      await loadFromSupabase();
+    }
+  }
+
+  function editVotacionCategoria(id) {
+    const c = state.votacionCategorias.find(x => x.id === id);
+    if (!c) return;
+    document.getElementById('editCatId').value = c.id;
+    document.getElementById('catOrden').value = c.orden;
+    document.getElementById('catTitulo').value = c.titulo;
+    document.getElementById('catDesc').value = c.descripcion || '';
+    document.getElementById('btnCancelCatEdit').style.display = 'inline-block';
+  }
+
+  function resetCatForm() {
+    document.getElementById('editCatId').value = '';
+    document.getElementById('catOrden').value = (state.votacionCategorias.length || 0) + 1;
+    document.getElementById('catTitulo').value = '';
+    document.getElementById('catDesc').value = '';
+    document.getElementById('btnCancelCatEdit').style.display = 'none';
+  }
+
+  async function toggleVotacionCategoriaActiva(id) {
+    if (!isAdmin || !sbClient) return;
+    const c = state.votacionCategorias.find(x => x.id === id);
+    if (!c) return;
+    const { error } = await sbClient.from('votacion_categorias').update({ activa: !c.activa }).eq('id', id);
+    if (error) return alert(error.message);
+    await loadFromSupabase();
+  }
+
+  async function deleteVotacionCategoria(id) {
+    if (!isAdmin || !sbClient) return;
+    if (!confirm('¿Eliminar esta categoría de votación?')) return;
+    const { error } = await sbClient.from('votacion_categorias').delete().eq('id', id);
+    if (error) return alert(error.message);
+    await loadFromSupabase();
+  }
+
+  async function toggleVotacionAbierta() {
+    if (!isAdmin || !sbClient) return;
+    const nuevo = !(state.reglas.votacionAbierta !== false);
+    const { error } = await sbClient.from('liga_config').update({ votacion_abierta: nuevo }).eq('id', 'liga_2026');
+    if (error) return alert(error.message);
+    await loadFromSupabase();
+  }
+
+  async function toggleVotacionResultados() {
+    if (!isAdmin || !sbClient) return;
+    const nuevo = !Boolean(state.reglas.votacionMostrarResultados);
+    const { error } = await sbClient.from('liga_config').update({ votacion_mostrar_resultados: nuevo }).eq('id', 'liga_2026');
+    if (error) return alert(error.message);
+    await loadFromSupabase();
+  }
+
+  async function resetAllVotes() {
+    if (!isAdmin || !sbClient) return;
+    if (!confirm('¿Borrar TODOS los votos registrados y reiniciar la urna a 0?')) return;
+    const { error } = await sbClient.from('votacion_votos').delete().neq('id', '');
+    if (error) return alert('Error reiniciando votos: ' + error.message);
+    localStorage.removeItem('pr_plus_voted_done');
+    await loadFromSupabase();
   }
 
   function renderSemanalFilter() {
@@ -1940,7 +2386,7 @@
       await loadFromSupabase();
       alert('Reglas actualizadas en PostgreSQL y ranking recalculado.');
     } else {
-      state.reglas = cfg;
+      state.reglas = { ...state.reglas, ...cfg };
       recalculateAll();
       renderAll();
     }
@@ -2437,6 +2883,7 @@
     document.body.classList.toggle('is-admin', Boolean(isAdmin));
     document.getElementById('roleBadge').textContent = isAdmin ? `👑 Admin (${isAdmin})` : '👀 Espectador';
     document.getElementById('btnLoginToggle').textContent = isAdmin ? '🚪 Salir Admin' : '🔐 Admin';
+    renderVotacion();
 
     const activeSection = document.querySelector('.section.active');
     const currentTab = activeSection ? activeSection.id.replace('tab-', '') : 'ranking';
