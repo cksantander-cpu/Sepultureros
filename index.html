@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.7 PostgreSQL + Gemini XLSX + Votación)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros (V9.8 PostgreSQL + Gemini XLSX + Votación)</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -325,7 +325,7 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.7 · PostgreSQL + Gemini XLSX + Votación</span>
+        <span class="badge-ver">V9.8 · PostgreSQL + Gemini XLSX + Votación</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -543,11 +543,10 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
           <h2 style="margin:0; font-size:1.05rem;">👑 Control Admin de Votación (Premios y Diplomas)</h2>
-          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Abre o cierra la urna, controla si los espectadores ven los resultados en vivo o solo Admin, y edita las categorías.</p>
+          <p style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);">Abre o cierra la urna y edita las categorías. Los resultados son siempre privados para Admin.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btnToggleVoteOpen" class="btn btn-sm" onclick="toggleVotacionAbierta()">🟢 Votación Abierta</button>
-          <button id="btnToggleVoteResults" class="btn btn-sec btn-sm" onclick="toggleVotacionResultados()">🙈 Resultados Ocultos al Público</button>
           <button class="btn btn-danger btn-sm" onclick="resetAllVotes()">🗑️ Reiniciar Votos (0)</button>
         </div>
       </div>
@@ -588,7 +587,7 @@
       </div>
     </div>
 
-    <!-- Urna Pública para los Jugadores -->
+    <!-- Urna Pública para los Jugadores (llega estrictamente hasta el botón Enviar Mi Votación) -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div>
@@ -600,7 +599,7 @@
 
       <div id="alreadyVotedBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
         <div>
-          <strong>✅ ¡Ya registraste tu voto desde este dispositivo!</strong> Gracias por participar en los premios Sepultureros. Los resultados son secretos hasta la premiación.
+          <strong>✅ ¡Ya registraste tu voto desde este dispositivo!</strong> Gracias por participar en los premios Sepultureros. Los resultados son sorpresa hasta mañana en la premiación.
         </div>
       </div>
 
@@ -619,18 +618,18 @@
       </div>
     </div>
 
-    <!-- Resultados EXCLUSIVOS para Admin (o público solo si Admin activa explícitamente el botón) -->
+    <!-- Resultados EXCLUSIVOS para Admin (jamás visible para espectadores) -->
     <div id="voteResultsCard" class="card admin-only" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
-          <h2 style="margin:0; font-size:1.1rem;">📊 Conteo de Votos en Tiempo Real (Vista Admin)</h2>
+          <h2 style="margin:0; font-size:1.1rem;">📊 Conteo de Votos en Tiempo Real (Solo Admin)</h2>
           <p id="voteResultsSub" style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);"></p>
         </div>
         <button class="btn btn-sec btn-sm" onclick="loadFromSupabase()">🔄 Actualizar Votos</button>
       </div>
       <div id="voteResultsGrid" class="vote-grid"></div>
 
-      <div class="admin-only" style="margin-top:16px;">
+      <div style="margin-top:16px;">
         <h3 style="font-size:0.95rem; margin-bottom:8px;">📋 Detalle de papeletas recibidas (Solo Admin · Puedes borrar una individual)</h3>
         <div class="table-wrap" style="max-height:260px;">
           <table>
@@ -998,8 +997,7 @@
       revelacion: '',
       geminiApiKey: '',
       geminiModel: PRESET_GEMINI_MODEL,
-      votacionAbierta: true,
-      votacionMostrarResultados: false
+      votacionAbierta: true
     },
     jugadores: [],
     partidos: [],
@@ -1125,7 +1123,7 @@
       gemini_api_key: apiKey,
       gemini_model: model,
       votacion_abierta: state.reglas.votacionAbierta !== false,
-      votacion_mostrar_resultados: Boolean(state.reglas.votacionMostrarResultados),
+      votacion_mostrar_resultados: false,
       updated_at: new Date().toISOString()
     });
 
@@ -1209,8 +1207,7 @@
           revelacion: cfgRes.data.revelacion || '',
           geminiApiKey: (cfgRes.data.gemini_api_key || '').trim(),
           geminiModel: resolveGeminiModelName(cfgRes.data.gemini_model),
-          votacionAbierta: cfgRes.data.votacion_abierta !== false,
-          votacionMostrarResultados: cfgRes.data.votacion_mostrar_resultados === true
+          votacionAbierta: cfgRes.data.votacion_abierta !== false
         };
       }
 
@@ -1250,7 +1247,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.7 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `V9.8 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1601,18 +1598,12 @@
   // ============================================================
   function renderVotacion() {
     const abiertas = state.reglas.votacionAbierta !== false;
-    const mostrarPublico = state.reglas.votacionMostrarResultados === true;
 
-    // Botones Admin
+    // Botón Admin abrir/cerrar urna
     const btnOpen = document.getElementById('btnToggleVoteOpen');
     if (btnOpen) {
       btnOpen.textContent = abiertas ? '🟢 Votación Abierta (Clic para cerrar)' : '🔴 Votación Cerrada (Clic para abrir)';
       btnOpen.className = abiertas ? 'btn btn-sm' : 'btn btn-danger btn-sm';
-    }
-    const btnRes = document.getElementById('btnToggleVoteResults');
-    if (btnRes) {
-      btnRes.textContent = mostrarPublico ? '👁️ Resultados Visibles al Público' : '🙈 Resultados Ocultos al Público';
-      btnRes.className = mostrarPublico ? 'btn btn-blue btn-sm' : 'btn btn-sec btn-sm';
     }
 
     // Tabla Admin de Categorías
@@ -1678,15 +1669,15 @@
       `).join('');
     }
 
-    // Resultados: solo visibles si es Admin, o si Admin activó explícitamente mostrarPublico
+    // Resultados: EXCLUSIVAMENTE visibles cuando isAdmin es verdadero
     const resultsCard = document.getElementById('voteResultsCard');
-    const canSeeResults = Boolean(isAdmin) || mostrarPublico;
+    const canSeeResults = Boolean(isAdmin);
     resultsCard.style.display = canSeeResults ? 'block' : 'none';
 
     if (canSeeResults) {
       const totalVotos = (state.votacionVotos || []).length;
       document.getElementById('voteResultsSub').textContent =
-        `Total de papeletas recibidas: ${totalVotos} ${!mostrarPublico && isAdmin ? '· 🔒 Oculto para espectadores' : '· 👁️ Visible al público'}`;
+        `Total de papeletas recibidas: ${totalVotos} · 🔒 Oculto para todos los espectadores`;
 
       document.getElementById('voteResultsGrid').innerHTML = activeCats.map(c => {
         const counts = {};
@@ -1869,14 +1860,6 @@
     if (!isAdmin || !sbClient) return;
     const nuevo = !(state.reglas.votacionAbierta !== false);
     const { error } = await sbClient.from('liga_config').update({ votacion_abierta: nuevo }).eq('id', 'liga_2026');
-    if (error) return alert(error.message);
-    await loadFromSupabase();
-  }
-
-  async function toggleVotacionResultados() {
-    if (!isAdmin || !sbClient) return;
-    const nuevo = !(state.reglas.votacionMostrarResultados === true);
-    const { error } = await sbClient.from('liga_config').update({ votacion_mostrar_resultados: nuevo }).eq('id', 'liga_2026');
     if (error) return alert(error.message);
     await loadFromSupabase();
   }
@@ -2408,7 +2391,7 @@
         gemini_api_key: cfg.geminiApiKey,
         gemini_model: cfg.geminiModel,
         votacion_abierta: state.reglas.votacionAbierta !== false,
-        votacion_mostrar_resultados: state.reglas.votacionMostrarResultados === true,
+        votacion_mostrar_resultados: false,
         updated_at: new Date().toISOString()
       });
       if (error) return alert('Error guardando configuración: ' + error.message);
