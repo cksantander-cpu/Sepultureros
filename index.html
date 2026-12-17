@@ -271,7 +271,6 @@
       font-size: 0.84rem;
     }
 
-    /* Estilos específicos Votación */
     .vote-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
@@ -307,7 +306,6 @@
       border-radius: 999px;
     }
 
-    /* Historial de versiones dentro del modal Acerca de */
     .ver-item {
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -478,7 +476,6 @@
         <button id="btnCancelEdit" class="btn btn-sec" style="display:none;" onclick="resetMatchForm()">Cancelar Edición</button>
       </div>
 
-      <!-- CAJA DE VISTA PREVIA ANTES DE PUBLICAR PARTIDO MANUAL -->
       <div id="matchPreviewBox" class="preview-box" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <h3 style="margin:0; font-size:1rem;">🔍 Vista Previa antes de Publicar</h3>
@@ -543,9 +540,8 @@
     </div>
   </section>
 
-  <!-- TAB NUEVA: VOTACIÓN FIN DE TEMPORADA -->
+  <!-- TAB 3: VOTACIÓN FIN DE TEMPORADA -->
   <section id="tab-votacion" class="section">
-    <!-- Panel Admin de Control y Edición de Categorías -->
     <div class="card admin-only">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -594,7 +590,6 @@
       </div>
     </div>
 
-    <!-- Urna Pública para los Jugadores -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div>
@@ -625,7 +620,6 @@
       </div>
     </div>
 
-    <!-- Resultados EXCLUSIVOS para Admin -->
     <div id="voteResultsCard" class="card admin-only" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -655,12 +649,12 @@
     </div>
   </section>
 
-  <!-- TAB NUEVA: CUMPLEAÑOS (PÚBLICA, SIN FOTOS) -->
+  <!-- TAB 4: CUMPLEAÑOS (SELECTORES DÍA / MES / AÑO OPCIONAL) -->
   <section id="tab-cumpleanos" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.15rem;">🎂 Registra tu Cumpleaños</h2>
       <p style="margin:4px 0 12px; font-size:0.84rem; color:var(--muted);">
-        Selecciona tu nombre y guarda tu fecha de cumpleaños para que quede en el listado del grupo. Un registro por dispositivo.
+        Elige tu nombre, el <strong>día</strong> y el <strong>mes</strong> (el año es opcional). Un registro por dispositivo.
       </p>
 
       <div id="cumpleDoneBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
@@ -670,14 +664,36 @@
       </div>
 
       <div id="cumpleFormWrap">
-        <div class="form-grid" style="max-width:620px;">
+        <div class="form-grid" style="max-width:760px;">
           <div>
             <label>Jugador</label>
             <select id="cumpleJugadorSelect"></select>
           </div>
           <div>
-            <label>Fecha de nacimiento / cumpleaños</label>
-            <input type="date" id="cumpleFechaInput" />
+            <label>Día (DD)</label>
+            <select id="cumpleDia"></select>
+          </div>
+          <div>
+            <label>Mes (MM)</label>
+            <select id="cumpleMes">
+              <option value="">-- Mes --</option>
+              <option value="01">01 - Enero</option>
+              <option value="02">02 - Febrero</option>
+              <option value="03">03 - Marzo</option>
+              <option value="04">04 - Abril</option>
+              <option value="05">05 - Mayo</option>
+              <option value="06">06 - Junio</option>
+              <option value="07">07 - Julio</option>
+              <option value="08">08 - Agosto</option>
+              <option value="09">09 - Septiembre</option>
+              <option value="10">10 - Octubre</option>
+              <option value="11">11 - Noviembre</option>
+              <option value="12">12 - Diciembre</option>
+            </select>
+          </div>
+          <div>
+            <label>Año (opcional)</label>
+            <input type="number" id="cumpleAnio" min="1920" max="2026" placeholder="Ej: 1990" />
           </div>
         </div>
         <button id="btnSaveCumple" class="btn" onclick="saveCumpleanos()">🎉 Guardar mi Cumpleaños</button>
@@ -705,7 +721,7 @@
     </div>
   </section>
 
-  <!-- TAB NUEVA: ENCUESTA DE SUGERENCIAS (PÚBLICA, 1 POR DISPOSITIVO) -->
+  <!-- TAB 5: ENCUESTA DE SUGERENCIAS (1 POR DISPOSITIVO · RESULTADOS SOLO ADMIN) -->
   <section id="tab-encuesta" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.15rem;">💬 Encuesta · ¿Qué podemos mejorar del ranking actual?</h2>
@@ -732,7 +748,6 @@
       </div>
     </div>
 
-    <!-- Respuestas EXCLUSIVAS para Admin -->
     <div id="encuestaAdminCard" class="card admin-only">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -757,7 +772,7 @@
     </div>
   </section>
 
-  <!-- TAB 3: CONTROL SEMANAL (ADMIN) -->
+  <!-- TAB 6: CONTROL SEMANAL (ADMIN) -->
   <section id="tab-semanal" class="section">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
@@ -786,7 +801,7 @@
     </div>
   </section>
 
-  <!-- TAB 4: AUDITORÍA DETALLE DE PUNTOS (ADMIN) -->
+  <!-- TAB 7: AUDITORÍA DETALLE DE PUNTOS (ADMIN) -->
   <section id="tab-auditoria" class="section">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
@@ -821,7 +836,7 @@
     </div>
   </section>
 
-  <!-- TAB NUEVA: HISTORIAL DE CAMBIOS (TRIGGER POSTGRESQL · ADMIN) -->
+  <!-- TAB 8: HISTORIAL DE CAMBIOS (ADMIN) -->
   <section id="tab-historial" class="section">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
@@ -852,7 +867,7 @@
     </div>
   </section>
 
-  <!-- TAB 5: PREMIOS -->
+  <!-- TAB 9: PREMIOS -->
   <section id="tab-premios" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.1rem;">🏅 Premios Automáticos de la Temporada</h2>
@@ -860,7 +875,7 @@
     </div>
   </section>
 
-  <!-- TAB 6: JUGADORES (ADMIN) -->
+  <!-- TAB 10: JUGADORES (ADMIN) -->
   <section id="tab-jugadores" class="section">
     <div class="card admin-only">
       <h2 style="margin-top:0; font-size:1.05rem;">➕ Agregar / Actualizar Jugador</h2>
@@ -904,7 +919,7 @@
     </div>
   </section>
 
-  <!-- TAB 7: NOTICIAS -->
+  <!-- TAB 11: NOTICIAS -->
   <section id="tab-noticias" class="section">
     <div class="card admin-only">
       <h2 style="margin-top:0; font-size:1.05rem;">📰 Publicar Noticia, Foto o Video (TikTok / YouTube / MP4)</h2>
@@ -928,7 +943,7 @@
     <div class="news-grid" id="newsContainer"></div>
   </section>
 
-  <!-- TAB 8: REGLAS Y LIGA (ADMIN) -->
+  <!-- TAB 12: REGLAS Y LIGA (ADMIN) -->
   <section id="tab-reglas" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.1rem;">⚙️ Reglamento Oficial y Parámetros en PostgreSQL</h2>
@@ -965,7 +980,7 @@
     </div>
   </section>
 
-  <!-- TAB 9: POSTGRESQL, EXCEL Y GEMINI (ADMIN) -->
+  <!-- TAB 13: POSTGRESQL, EXCEL Y GEMINI (ADMIN) -->
   <section id="tab-conexion" class="section">
     <div class="card">
       <h2 style="margin-top:0; font-size:1.1rem;">🐘 Conexión a PostgreSQL (Supabase · Proyecto sepultureros)</h2>
@@ -1208,11 +1223,23 @@
     }
   }
 
+  function initCumpleDayOptions() {
+    const diaSel = document.getElementById('cumpleDia');
+    if (!diaSel) return;
+    let opts = '<option value="">-- Día --</option>';
+    for (let d = 1; d <= 31; d++) {
+      const dd = String(d).padStart(2, '0');
+      opts += `<option value="${dd}">${dd}</option>`;
+    }
+    diaSel.innerHTML = opts;
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('headerLogo').src = LOGO_SRC;
     setBackgroundLogo(LOGO_SRC);
     document.getElementById('sbUrl').value = DEFAULT_SB_URL;
     document.getElementById('sbKey').value = DEFAULT_SB_KEY;
+    initCumpleDayOptions();
     syncGeminiInputsFromState();
     updateRoleUI();
 
@@ -1328,7 +1355,6 @@
       if (partRes.error) throw partRes.error;
       if (notRes.error) throw notRes.error;
 
-      // Lectura de tablas opcionales y nuevos módulos (historial, votación, encuesta, versiones)
       const [histRes, vCatRes, vVotRes, encRes, verRes] = await Promise.all([
         sbClient.from('partidos_historial').select('*').order('id', { ascending: false }).limit(200),
         sbClient.from('votacion_categorias').select('*').order('orden', { ascending: true }),
@@ -1345,20 +1371,14 @@
 
       const myToken = getDeviceVoteToken();
 
-      // Sincroniza candado local de Votación con PostgreSQL
       if (!vVotRes.error) {
         const existsInDb = state.votacionVotos.some(v => v.device_token === myToken);
-        if (!existsInDb) {
-          localStorage.removeItem('pr_plus_voted_done');
-        }
+        if (!existsInDb) localStorage.removeItem('pr_plus_voted_done');
       }
 
-      // Sincroniza candado local de Encuesta con PostgreSQL
       if (!encRes.error) {
         const existsEnc = state.encuestaSugerencias.some(e => e.device_token === myToken);
-        if (!existsEnc) {
-          localStorage.removeItem('pr_plus_encuesta_done');
-        }
+        if (!existsEnc) localStorage.removeItem('pr_plus_encuesta_done');
       }
 
       if (cfgRes.data) {
@@ -1386,11 +1406,8 @@
         cumpleDeviceToken: j.cumple_device_token || ''
       }));
 
-      // Sincroniza candado local de Cumpleaños con PostgreSQL
       const existsCumple = state.jugadores.some(j => j.cumpleDeviceToken === myToken);
-      if (!existsCumple) {
-        localStorage.removeItem('pr_plus_cumple_done');
-      }
+      if (!existsCumple) localStorage.removeItem('pr_plus_cumple_done');
 
       state.partidos = (partRes.data || []).map(p => ({
         id: p.id,
@@ -1768,7 +1785,7 @@
   }
 
   // ============================================================
-  // MÓDULO CUMPLEAÑOS (PÚBLICO, SIN FOTOS, 1 REGISTRO/DISPOSITIVO)
+  // MÓDULO CUMPLEAÑOS (DÍA / MES / AÑO OPCIONAL, 1 POR DISPOSITIVO)
   // ============================================================
   function getNextBirthdayInfo(isoDate) {
     const parts = String(isoDate || '').slice(0, 10).split('-').map(Number);
@@ -1793,7 +1810,6 @@
       .filter(j => j.activo !== 'No')
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-    // Para no-admin, muestra primero quienes aún no tienen fecha registrada
     const selectable = isAdmin ? activePlayers : activePlayers.filter(j => !j.fechaCumpleanos);
     sel.innerHTML = ['<option value="">-- Selecciona tu nombre --</option>']
       .concat(selectable.map(j => `<option value="${escapeHtml(j.id)}">${escapeHtml(j.nombre)}${j.fechaCumpleanos ? ' (registrado)' : ''}</option>`))
@@ -1837,7 +1853,7 @@
       return `
         <tr>
           <td><strong>${escapeHtml(j.nombre)}</strong></td>
-          <td class="center">${escapeHtml(j.info.label)}</td>
+          <td class="center"><strong>${escapeHtml(j.info.label)}</strong></td>
           <td class="center">${badge}</td>
           <td class="center admin-inline">
             <button class="btn btn-danger btn-sm" onclick="clearCumpleanos('${escapeHtml(j.id)}')">🗑️</button>
@@ -1849,9 +1865,27 @@
 
   async function saveCumpleanos() {
     const jugId = document.getElementById('cumpleJugadorSelect').value;
-    const fecha = (document.getElementById('cumpleFechaInput').value || '').trim();
+    const dia = document.getElementById('cumpleDia').value;
+    const mes = document.getElementById('cumpleMes').value;
+    const anioRaw = (document.getElementById('cumpleAnio').value || '').trim();
+
     if (!jugId) return alert('Selecciona tu nombre de la lista.');
-    if (!fecha) return alert('Ingresa tu fecha de cumpleaños.');
+    if (!dia || !mes) return alert('Selecciona el día y el mes de tu cumpleaños.');
+
+    let anio = 2000;
+    if (anioRaw) {
+      anio = parseInt(anioRaw, 10);
+      if (isNaN(anio) || anio < 1920 || anio > 2026) {
+        return alert('Si ingresas año, debe estar entre 1920 y 2026.');
+      }
+    }
+
+    const testDate = new Date(anio, Number(mes) - 1, Number(dia));
+    if (testDate.getMonth() !== Number(mes) - 1 || testDate.getDate() !== Number(dia)) {
+      return alert('Esa fecha no existe en el calendario (revisa el día y el mes).');
+    }
+
+    const fecha = `${anio}-${mes}-${dia}`;
     if (!sbClient) return alert('No hay conexión activa con PostgreSQL.');
 
     const myToken = getDeviceVoteToken();
@@ -1879,9 +1913,11 @@
     }
 
     if (!isAdmin) localStorage.setItem('pr_plus_cumple_done', '1');
-    document.getElementById('cumpleFechaInput').value = '';
+    document.getElementById('cumpleDia').value = '';
+    document.getElementById('cumpleMes').value = '';
+    document.getElementById('cumpleAnio').value = '';
     await loadFromSupabase();
-    alert(`✅ ¡Listo! Cumpleaños de ${target.nombre} guardado.`);
+    alert(`✅ ¡Listo! Cumpleaños de ${target.nombre} guardado (${dia}/${mes}).`);
   }
 
   async function clearCumpleanos(jugId) {
@@ -1914,7 +1950,6 @@
       formWrap.style.display = 'block';
     }
 
-    // Admin ve las respuestas
     const list = state.encuestaSugerencias || [];
     const sub = document.getElementById('encuestaAdminSub');
     if (sub) sub.textContent = `Total de sugerencias recibidas: ${list.length} · 🔒 Privado para Admin`;
