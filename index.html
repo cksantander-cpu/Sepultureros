@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PadelRank PLUS + · Ranking Sepultureros (V9.8 PostgreSQL + Gemini XLSX + Votación)</title>
+  <title>PadelRank PLUS + · Ranking Sepultureros</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -45,7 +45,7 @@
       z-index: 0;
     }
 
-    header, nav, main, #loginModal {
+    header, nav, main, #loginModal, #aboutModal {
       position: relative;
       z-index: 1;
     }
@@ -94,14 +94,6 @@
       padding: 4px 10px;
       border-radius: 999px;
       letter-spacing: 0.04em;
-    }
-    .badge-ver {
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.2);
-      color: #e5e7eb;
-      font-size: 0.75rem;
-      padding: 3px 9px;
-      border-radius: 999px;
     }
     .status-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .pill {
@@ -314,6 +306,19 @@
       height: 100%;
       border-radius: 999px;
     }
+
+    /* Historial de versiones dentro del modal Acerca de */
+    .ver-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .ver-item.is-current {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.1);
+    }
   </style>
 </head>
 <body>
@@ -325,7 +330,6 @@
       <div class="brand-title-row">
         <h1>Ranking Sepultureros</h1>
         <span class="badge-plus">PLUS +</span>
-        <span class="badge-ver">V9.8 · PostgreSQL + Gemini XLSX + Votación</span>
       </div>
       <div id="headerSub" class="brand-sub">Liga Oficial · PostgreSQL activo</div>
     </div>
@@ -333,15 +337,18 @@
   <div class="status-bar">
     <span id="dbStatus" class="pill warn">⏳ Verificando Supabase...</span>
     <span id="roleBadge" class="pill">👀 Espectador</span>
+    <button class="btn btn-sec btn-sm" onclick="openAboutModal()">ℹ️ Acerca de</button>
     <button id="btnLoginToggle" class="btn btn-sec btn-sm" onclick="toggleLoginModal()">🔐 Admin</button>
   </div>
 </header>
 
 <nav id="mainNav">
-  <!-- 5 pestañas públicas para espectadores -->
+  <!-- 7 pestañas públicas para espectadores -->
   <button class="active" data-tab="ranking" onclick="switchTab('ranking')">🏆 Ranking</button>
   <button data-tab="partidos" onclick="switchTab('partidos')">🎾 Partidos</button>
   <button data-tab="votacion" onclick="switchTab('votacion')">🗳️ Votación</button>
+  <button data-tab="cumpleanos" onclick="switchTab('cumpleanos')">🎂 Cumpleaños</button>
+  <button data-tab="encuesta" onclick="switchTab('encuesta')">💬 Encuesta</button>
   <button data-tab="premios" onclick="switchTab('premios')">🏅 Premios</button>
   <button data-tab="noticias" onclick="switchTab('noticias')">📰 Noticias</button>
 
@@ -587,7 +594,7 @@
       </div>
     </div>
 
-    <!-- Urna Pública para los Jugadores (llega estrictamente hasta el botón Enviar Mi Votación) -->
+    <!-- Urna Pública para los Jugadores -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div>
@@ -599,7 +606,7 @@
 
       <div id="alreadyVotedBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
         <div>
-          <strong>✅ ¡Ya registraste tu voto desde este dispositivo!</strong> Gracias por participar en los premios Sepultureros. Los resultados son sorpresa hasta mañana en la premiación.
+          <strong>✅ ¡Ya registraste tu voto desde este dispositivo!</strong> Gracias por participar en los premios Sepultureros. Los resultados son sorpresa hasta la premiación.
         </div>
       </div>
 
@@ -618,7 +625,7 @@
       </div>
     </div>
 
-    <!-- Resultados EXCLUSIVOS para Admin (jamás visible para espectadores) -->
+    <!-- Resultados EXCLUSIVOS para Admin -->
     <div id="voteResultsCard" class="card admin-only" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -644,6 +651,108 @@
             <tbody id="tbodyVoteBallots"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB NUEVA: CUMPLEAÑOS (PÚBLICA, SIN FOTOS) -->
+  <section id="tab-cumpleanos" class="section">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.15rem;">🎂 Registra tu Cumpleaños</h2>
+      <p style="margin:4px 0 12px; font-size:0.84rem; color:var(--muted);">
+        Selecciona tu nombre y guarda tu fecha de cumpleaños para que quede en el listado del grupo. Un registro por dispositivo.
+      </p>
+
+      <div id="cumpleDoneBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
+        <div>
+          <strong>✅ ¡Tu cumpleaños ya quedó registrado desde este dispositivo!</strong> Si te equivocaste de fecha, avísale al admin para corregirlo.
+        </div>
+      </div>
+
+      <div id="cumpleFormWrap">
+        <div class="form-grid" style="max-width:620px;">
+          <div>
+            <label>Jugador</label>
+            <select id="cumpleJugadorSelect"></select>
+          </div>
+          <div>
+            <label>Fecha de nacimiento / cumpleaños</label>
+            <input type="date" id="cumpleFechaInput" />
+          </div>
+        </div>
+        <button id="btnSaveCumple" class="btn" onclick="saveCumpleanos()">🎉 Guardar mi Cumpleaños</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0; font-size:1.1rem;">📅 Próximos Cumpleaños del Grupo</h2>
+        <span id="cumpleCountBadge" class="tag tag-upd">0 registrados</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Jugador</th>
+              <th class="center">Fecha</th>
+              <th class="center">Próximo</th>
+              <th class="center admin-inline">Admin</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyCumpleanos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB NUEVA: ENCUESTA DE SUGERENCIAS (PÚBLICA, 1 POR DISPOSITIVO) -->
+  <section id="tab-encuesta" class="section">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.15rem;">💬 Encuesta · ¿Qué podemos mejorar del ranking actual?</h2>
+      <p style="margin:4px 0 12px; font-size:0.84rem; color:var(--muted);">
+        Deja tu sugerencia para el nuevo ranking. Puedes escribir tu nombre o dejarlo vacío para que sea <strong>Anónimo</strong>. Una respuesta por dispositivo.
+      </p>
+
+      <div id="encuestaDoneBanner" class="banner-config" style="display:none; border-color:var(--accent); background:rgba(16,185,129,0.14); color:#6ee7b7;">
+        <div>
+          <strong>✅ ¡Ya enviaste tu sugerencia desde este dispositivo!</strong> Gracias por aportar ideas para el ranking.
+        </div>
+      </div>
+
+      <div id="encuestaFormWrap">
+        <div style="max-width:360px; margin-bottom:12px;">
+          <label>Tu nombre o apodo (opcional)</label>
+          <input type="text" id="encuestaNombre" placeholder="Déjalo vacío para Anónimo" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>¿Qué se puede mejorar del ranking actual?</label>
+          <textarea id="encuestaComentario" rows="4" placeholder="Escribe aquí tu sugerencia..."></textarea>
+        </div>
+        <button id="btnSubmitEncuesta" class="btn" onclick="submitEncuesta()">🚀 Enviar Sugerencia</button>
+      </div>
+    </div>
+
+    <!-- Respuestas EXCLUSIVAS para Admin -->
+    <div id="encuestaAdminCard" class="card admin-only">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">📋 Sugerencias recibidas (Solo Admin)</h2>
+          <p id="encuestaAdminSub" style="margin:4px 0 0; font-size:0.82rem; color:var(--muted);"></p>
+        </div>
+        <button class="btn btn-sec btn-sm" onclick="loadFromSupabase()">🔄 Actualizar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th>Nombre</th>
+              <th>Sugerencia</th>
+              <th class="center">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyEncuestaAdmin"></tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -921,6 +1030,37 @@
   </section>
 </main>
 
+<!-- MODAL ACERCA DE (LEE DESDE liga_versiones EN POSTGRESQL) -->
+<div id="aboutModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; z-index:999; padding:16px;">
+  <div class="card" style="width:100%; max-width:520px; max-height:85vh; overflow-y:auto; margin:0;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+      <div>
+        <h3 id="aboutLeagueTitle" style="margin:0;">Ranking Sepultureros</h3>
+        <div id="aboutCurrentVerBadge" style="margin-top:6px;"></div>
+      </div>
+      <button class="btn btn-sec btn-sm" onclick="closeAboutModal()">✖</button>
+    </div>
+
+    <p style="font-size:0.86rem; color:#d1d5db; margin:12px 0;">
+      Plataforma web de gestión y seguimiento de la liga: ranking dinámico, historial de partidos, votación de premios, registro de cumpleaños, encuesta de sugerencias y noticias.
+    </p>
+
+    <div style="font-size:0.82rem; color:var(--muted); border-top:1px solid var(--border); padding-top:10px; margin-bottom:12px;">
+      <div><strong>Desarrollo:</strong> César Santander</div>
+      <div><strong>Infraestructura:</strong> GitHub Pages + Supabase (PostgreSQL)</div>
+    </div>
+
+    <h4 style="margin:0 0 8px; font-size:0.9rem; color:#cbd5e1;">📋 Versión actual y mejoras</h4>
+    <div id="aboutVersionsList">
+      <p style="color:var(--muted); font-size:0.84rem; margin:0;">Cargando historial desde PostgreSQL...</p>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+      <button class="btn btn-sec btn-sm" onclick="closeAboutModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL LOGIN -->
 <div id="loginModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; z-index:999;">
   <div class="card" style="width:100%; max-width:360px; margin:20px;">
@@ -980,7 +1120,7 @@
   const DEFAULT_SB_URL = savedUrl.endsWith('.supabase.co') ? savedUrl : PRESET_SB_URL;
   const DEFAULT_SB_KEY = (localStorage.getItem('pr_plus_sb_key') || '').trim() || PRESET_SB_KEY;
 
-  const PUBLIC_TABS = ['ranking', 'partidos', 'votacion', 'premios', 'noticias'];
+  const PUBLIC_TABS = ['ranking', 'partidos', 'votacion', 'cumpleanos', 'encuesta', 'premios', 'noticias'];
 
   let sbClient = null;
   let isAdmin = sessionStorage.getItem('pr_plus_admin') || '';
@@ -1004,7 +1144,9 @@
     noticias: [],
     historial: [],
     votacionCategorias: [],
-    votacionVotos: []
+    votacionVotos: [],
+    encuestaSugerencias: [],
+    versiones: []
   };
 
   let computed = {
@@ -1022,6 +1164,15 @@
       localStorage.setItem('pr_plus_device_token', tok);
     }
     return tok;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function resolveGeminiModelName(rawVal) {
@@ -1177,23 +1328,36 @@
       if (partRes.error) throw partRes.error;
       if (notRes.error) throw notRes.error;
 
-      // Lectura opcional de partidos_historial y tablas de votación
-      const [histRes, vCatRes, vVotRes] = await Promise.all([
+      // Lectura de tablas opcionales y nuevos módulos (historial, votación, encuesta, versiones)
+      const [histRes, vCatRes, vVotRes, encRes, verRes] = await Promise.all([
         sbClient.from('partidos_historial').select('*').order('id', { ascending: false }).limit(200),
         sbClient.from('votacion_categorias').select('*').order('orden', { ascending: true }),
-        sbClient.from('votacion_votos').select('*').order('created_at', { ascending: false })
+        sbClient.from('votacion_votos').select('*').order('created_at', { ascending: false }),
+        sbClient.from('encuesta_sugerencias').select('*').order('created_at', { ascending: false }),
+        sbClient.from('liga_versiones').select('*').order('fecha', { ascending: false }).order('id', { ascending: false })
       ]);
 
       state.historial = histRes.error ? [] : (histRes.data || []);
       state.votacionCategorias = vCatRes.error ? [] : (vCatRes.data || []);
       state.votacionVotos = vVotRes.error ? [] : (vVotRes.data || []);
+      state.encuestaSugerencias = encRes.error ? [] : (encRes.data || []);
+      state.versiones = verRes.error ? [] : (verRes.data || []);
 
-      // Sincroniza el candado local con PostgreSQL: si borraron su voto o reiniciaron la urna, libera este dispositivo
+      const myToken = getDeviceVoteToken();
+
+      // Sincroniza candado local de Votación con PostgreSQL
       if (!vVotRes.error) {
-        const myToken = getDeviceVoteToken();
         const existsInDb = state.votacionVotos.some(v => v.device_token === myToken);
         if (!existsInDb) {
           localStorage.removeItem('pr_plus_voted_done');
+        }
+      }
+
+      // Sincroniza candado local de Encuesta con PostgreSQL
+      if (!encRes.error) {
+        const existsEnc = state.encuestaSugerencias.some(e => e.device_token === myToken);
+        if (!existsEnc) {
+          localStorage.removeItem('pr_plus_encuesta_done');
         }
       }
 
@@ -1217,8 +1381,16 @@
         id: j.id,
         nombre: j.nombre,
         categoria: j.categoria || '5ta',
-        activo: j.activo || 'Sí'
+        activo: j.activo || 'Sí',
+        fechaCumpleanos: j.fecha_cumpleanos || '',
+        cumpleDeviceToken: j.cumple_device_token || ''
       }));
+
+      // Sincroniza candado local de Cumpleaños con PostgreSQL
+      const existsCumple = state.jugadores.some(j => j.cumpleDeviceToken === myToken);
+      if (!existsCumple) {
+        localStorage.removeItem('pr_plus_cumple_done');
+      }
 
       state.partidos = (partRes.data || []).map(p => ({
         id: p.id,
@@ -1247,7 +1419,7 @@
 
       localStorage.setItem('pr_plus_cache', JSON.stringify(state));
       setStatus('ok', `🐘 PostgreSQL OK (${state.jugadores.length} jug · ${state.partidos.length} part)`);
-      document.getElementById('headerSub').textContent = `V9.8 · PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
+      document.getElementById('headerSub').textContent = `PostgreSQL activo (${state.jugadores.length} jugadores · ${state.partidos.length} partidos)`;
       recalculateAll();
       renderAll();
     } catch (err) {
@@ -1479,6 +1651,8 @@
     renderMatchFormSelects();
     renderPartidos();
     renderVotacion();
+    renderCumpleanos();
+    renderEncuesta();
     renderSemanalFilter();
     renderSemanal();
     renderAuditoria();
@@ -1594,19 +1768,273 @@
   }
 
   // ============================================================
+  // MÓDULO CUMPLEAÑOS (PÚBLICO, SIN FOTOS, 1 REGISTRO/DISPOSITIVO)
+  // ============================================================
+  function getNextBirthdayInfo(isoDate) {
+    const parts = String(isoDate || '').slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || !parts[1] || !parts[2]) return null;
+    const [, mm, dd] = parts;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let next = new Date(today.getFullYear(), mm - 1, dd);
+    if (next < today) next = new Date(today.getFullYear() + 1, mm - 1, dd);
+    const diffDays = Math.round((next - today) / 86400000);
+    const monthNames = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return {
+      diffDays,
+      label: `${String(dd).padStart(2, '0')} ${monthNames[mm - 1] || mm}`
+    };
+  }
+
+  function renderCumpleanos() {
+    const sel = document.getElementById('cumpleJugadorSelect');
+    const prev = sel.value;
+    const activePlayers = state.jugadores
+      .filter(j => j.activo !== 'No')
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+    // Para no-admin, muestra primero quienes aún no tienen fecha registrada
+    const selectable = isAdmin ? activePlayers : activePlayers.filter(j => !j.fechaCumpleanos);
+    sel.innerHTML = ['<option value="">-- Selecciona tu nombre --</option>']
+      .concat(selectable.map(j => `<option value="${escapeHtml(j.id)}">${escapeHtml(j.nombre)}${j.fechaCumpleanos ? ' (registrado)' : ''}</option>`))
+      .join('');
+    if (prev) sel.value = prev;
+
+    const myToken = getDeviceVoteToken();
+    const alreadyDone = state.jugadores.some(j => j.cumpleDeviceToken === myToken) ||
+      localStorage.getItem('pr_plus_cumple_done') === '1';
+
+    const doneBanner = document.getElementById('cumpleDoneBanner');
+    const formWrap = document.getElementById('cumpleFormWrap');
+
+    if (alreadyDone && !isAdmin) {
+      doneBanner.style.display = 'flex';
+      formWrap.style.display = 'none';
+    } else {
+      doneBanner.style.display = alreadyDone ? 'flex' : 'none';
+      formWrap.style.display = 'block';
+    }
+
+    const withBirthday = state.jugadores
+      .filter(j => Boolean(j.fechaCumpleanos))
+      .map(j => ({ ...j, info: getNextBirthdayInfo(j.fechaCumpleanos) }))
+      .filter(j => j.info !== null)
+      .sort((a, b) => a.info.diffDays - b.info.diffDays || a.nombre.localeCompare(b.nombre, 'es'));
+
+    document.getElementById('cumpleCountBadge').textContent = `${withBirthday.length} registrado${withBirthday.length === 1 ? '' : 's'}`;
+
+    const tbody = document.getElementById('tbodyCumpleanos');
+    if (!withBirthday.length) {
+      tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Aún no hay cumpleaños registrados. ¡Sé el primero!</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = withBirthday.map(j => {
+      let badge = `<span class="tag tag-upd">En ${j.info.diffDays} días</span>`;
+      if (j.info.diffDays === 0) badge = `<span class="tag tag-ok">🎉 ¡Hoy!</span>`;
+      else if (j.info.diffDays === 1) badge = `<span class="tag tag-lim">Mañana</span>`;
+      else if (j.info.diffDays <= 7) badge = `<span class="tag tag-sorp">En ${j.info.diffDays} días</span>`;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(j.nombre)}</strong></td>
+          <td class="center">${escapeHtml(j.info.label)}</td>
+          <td class="center">${badge}</td>
+          <td class="center admin-inline">
+            <button class="btn btn-danger btn-sm" onclick="clearCumpleanos('${escapeHtml(j.id)}')">🗑️</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function saveCumpleanos() {
+    const jugId = document.getElementById('cumpleJugadorSelect').value;
+    const fecha = (document.getElementById('cumpleFechaInput').value || '').trim();
+    if (!jugId) return alert('Selecciona tu nombre de la lista.');
+    if (!fecha) return alert('Ingresa tu fecha de cumpleaños.');
+    if (!sbClient) return alert('No hay conexión activa con PostgreSQL.');
+
+    const myToken = getDeviceVoteToken();
+    const target = state.jugadores.find(j => j.id === jugId);
+    if (!target) return alert('Jugador no encontrado.');
+
+    if (!isAdmin && target.fechaCumpleanos) {
+      return alert('Ese jugador ya tiene su cumpleaños registrado.');
+    }
+
+    const btn = document.getElementById('btnSaveCumple');
+    btn.disabled = true;
+    btn.textContent = '⏳ Guardando...';
+
+    const payload = { fecha_cumpleanos: fecha };
+    if (!isAdmin) payload.cumple_device_token = myToken;
+
+    const { error } = await sbClient.from('jugadores').update(payload).eq('id', jugId);
+
+    btn.disabled = false;
+    btn.textContent = '🎉 Guardar mi Cumpleaños';
+
+    if (error) {
+      return alert('Error guardando cumpleaños: ' + error.message);
+    }
+
+    if (!isAdmin) localStorage.setItem('pr_plus_cumple_done', '1');
+    document.getElementById('cumpleFechaInput').value = '';
+    await loadFromSupabase();
+    alert(`✅ ¡Listo! Cumpleaños de ${target.nombre} guardado.`);
+  }
+
+  async function clearCumpleanos(jugId) {
+    if (!isAdmin || !sbClient) return;
+    if (!confirm('¿Borrar la fecha de cumpleaños de este jugador y liberar su dispositivo?')) return;
+    const { error } = await sbClient
+      .from('jugadores')
+      .update({ fecha_cumpleanos: null, cumple_device_token: null })
+      .eq('id', jugId);
+    if (error) return alert('Error borrando cumpleaños: ' + error.message);
+    await loadFromSupabase();
+  }
+
+  // ============================================================
+  // MÓDULO ENCUESTA DE SUGERENCIAS (1 POR DISPOSITIVO)
+  // ============================================================
+  function renderEncuesta() {
+    const myToken = getDeviceVoteToken();
+    const alreadyDone = (state.encuestaSugerencias || []).some(e => e.device_token === myToken) ||
+      localStorage.getItem('pr_plus_encuesta_done') === '1';
+
+    const doneBanner = document.getElementById('encuestaDoneBanner');
+    const formWrap = document.getElementById('encuestaFormWrap');
+
+    if (alreadyDone && !isAdmin) {
+      doneBanner.style.display = 'flex';
+      formWrap.style.display = 'none';
+    } else {
+      doneBanner.style.display = alreadyDone ? 'flex' : 'none';
+      formWrap.style.display = 'block';
+    }
+
+    // Admin ve las respuestas
+    const list = state.encuestaSugerencias || [];
+    const sub = document.getElementById('encuestaAdminSub');
+    if (sub) sub.textContent = `Total de sugerencias recibidas: ${list.length} · 🔒 Privado para Admin`;
+
+    const tbody = document.getElementById('tbodyEncuestaAdmin');
+    if (tbody) {
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Aún no hay sugerencias registradas.</td></tr>`;
+      } else {
+        tbody.innerHTML = list.map(e => {
+          const dt = e.created_at ? new Date(e.created_at).toLocaleString('es-CL') : '-';
+          return `
+            <tr>
+              <td>${dt}</td>
+              <td><strong>${escapeHtml(e.nombre || 'Anónimo')}</strong></td>
+              <td style="white-space:normal; min-width:260px;">${escapeHtml(e.comentario || '')}</td>
+              <td class="center">
+                <button class="btn btn-danger btn-sm" onclick="deleteEncuesta('${escapeHtml(e.id)}')">🗑️</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  async function submitEncuesta() {
+    const comentario = (document.getElementById('encuestaComentario').value || '').trim();
+    const nombre = (document.getElementById('encuestaNombre').value || '').trim() || 'Anónimo';
+    if (!comentario) return alert('Escribe tu sugerencia antes de enviar.');
+    if (!sbClient) return alert('No hay conexión activa con PostgreSQL.');
+
+    const myToken = getDeviceVoteToken();
+    const btn = document.getElementById('btnSubmitEncuesta');
+    btn.disabled = true;
+    btn.textContent = '⏳ Enviando...';
+
+    const { error } = await sbClient.from('encuesta_sugerencias').insert({
+      id: 'enc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      nombre,
+      comentario,
+      device_token: myToken
+    });
+
+    btn.disabled = false;
+    btn.textContent = '🚀 Enviar Sugerencia';
+
+    if (error) {
+      if (String(error.message || '').toLowerCase().includes('duplicate') || error.code === '23505') {
+        localStorage.setItem('pr_plus_encuesta_done', '1');
+        renderEncuesta();
+        return alert('Ya enviaste una sugerencia desde este dispositivo.');
+      }
+      return alert('Error al enviar sugerencia: ' + error.message);
+    }
+
+    localStorage.setItem('pr_plus_encuesta_done', '1');
+    document.getElementById('encuestaNombre').value = '';
+    document.getElementById('encuestaComentario').value = '';
+    await loadFromSupabase();
+    alert('✅ ¡Gracias! Tu sugerencia quedó registrada.');
+  }
+
+  async function deleteEncuesta(id) {
+    if (!isAdmin || !sbClient) return;
+    if (!confirm('¿Eliminar esta sugerencia y liberar ese dispositivo para enviar otra?')) return;
+    const { error } = await sbClient.from('encuesta_sugerencias').delete().eq('id', id);
+    if (error) return alert('Error eliminando sugerencia: ' + error.message);
+    await loadFromSupabase();
+  }
+
+  // ============================================================
+  // MODAL ACERCA DE (DESDE liga_versiones EN POSTGRESQL)
+  // ============================================================
+  function openAboutModal() {
+    document.getElementById('aboutLeagueTitle').textContent = state.reglas.nombre || 'Ranking Sepultureros';
+    const list = state.versiones || [];
+    const current = list.find(v => v.es_actual) || list[0];
+
+    const badgeCont = document.getElementById('aboutCurrentVerBadge');
+    if (current) {
+      badgeCont.innerHTML = `<span class="tag tag-ok">Versión actual: ${escapeHtml(current.version)} · ${escapeHtml(current.fecha || '')}</span>`;
+    } else {
+      badgeCont.innerHTML = `<span class="tag tag-lim">Sin versiones registradas en SQL</span>`;
+    }
+
+    const verCont = document.getElementById('aboutVersionsList');
+    if (!list.length) {
+      verCont.innerHTML = `<p style="color:var(--muted); font-size:0.84rem; margin:0;">No hay registros en <code>public.liga_versiones</code>.</p>`;
+    } else {
+      verCont.innerHTML = list.map(v => `
+        <div class="ver-item ${v.es_actual ? 'is-current' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <strong>${escapeHtml(v.version)} ${v.es_actual ? '· Actual' : ''}</strong>
+            <small style="color:var(--muted);">${escapeHtml(v.fecha || '')}</small>
+          </div>
+          <div style="font-size:0.83rem; color:#d1d5db;">${escapeHtml(v.mejoras || '')}</div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('aboutModal').style.display = 'flex';
+  }
+
+  function closeAboutModal() {
+    document.getElementById('aboutModal').style.display = 'none';
+  }
+
+  // ============================================================
   // MÓDULO VOTACIÓN FIN DE TEMPORADA
   // ============================================================
   function renderVotacion() {
     const abiertas = state.reglas.votacionAbierta !== false;
 
-    // Botón Admin abrir/cerrar urna
     const btnOpen = document.getElementById('btnToggleVoteOpen');
     if (btnOpen) {
       btnOpen.textContent = abiertas ? '🟢 Votación Abierta (Clic para cerrar)' : '🔴 Votación Cerrada (Clic para abrir)';
       btnOpen.className = abiertas ? 'btn btn-sm' : 'btn btn-danger btn-sm';
     }
 
-    // Tabla Admin de Categorías
     const catsAll = [...(state.votacionCategorias || [])].sort((a, b) => Number(a.orden) - Number(b.orden));
     const tbodyAdminCat = document.getElementById('tbodyAdminCategorias');
     if (tbodyAdminCat) {
@@ -1629,7 +2057,6 @@
       }
     }
 
-    // Urna Pública
     const statusBadge = document.getElementById('voteStatusBadge');
     statusBadge.className = abiertas ? 'tag tag-ok' : 'tag tag-acomp';
     statusBadge.textContent = abiertas ? '🟢 Urna Abierta' : '🔴 Urna Cerrada';
@@ -1669,7 +2096,6 @@
       `).join('');
     }
 
-    // Resultados: EXCLUSIVAMENTE visibles cuando isAdmin es verdadero
     const resultsCard = document.getElementById('voteResultsCard');
     const canSeeResults = Boolean(isAdmin);
     resultsCard.style.display = canSeeResults ? 'block' : 'none';
@@ -1785,7 +2211,7 @@
 
     localStorage.setItem('pr_plus_voted_done', '1');
     await loadFromSupabase();
-    alert('✅ ¡Voto registrado! Nos vemos mañana en la entrega de premios y diplomas.');
+    alert('✅ ¡Voto registrado! Gracias por participar.');
   }
 
   async function deleteSingleVote(voteId) {
@@ -2294,7 +2720,7 @@
       await loadFromSupabase();
     } else {
       if (existing) Object.assign(existing, { nombre, categoria, activo });
-      else state.jugadores.push({ id, nombre, categoria, activo });
+      else state.jugadores.push({ id, nombre, categoria, activo, fechaCumpleanos: '', cumpleDeviceToken: '' });
       recalculateAll();
       renderAll();
     }
@@ -2896,6 +3322,8 @@
     document.getElementById('roleBadge').textContent = isAdmin ? `👑 Admin (${isAdmin})` : '👀 Espectador';
     document.getElementById('btnLoginToggle').textContent = isAdmin ? '🚪 Salir Admin' : '🔐 Admin';
     renderVotacion();
+    renderCumpleanos();
+    renderEncuesta();
 
     const activeSection = document.querySelector('.section.active');
     const currentTab = activeSection ? activeSection.id.replace('tab-', '') : 'ranking';
