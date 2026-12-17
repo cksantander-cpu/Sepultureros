@@ -1785,21 +1785,27 @@
   }
 
   // ============================================================
-  // MÓDULO CUMPLEAÑOS (DÍA / MES / AÑO OPCIONAL, 1 POR DISPOSITIVO)
+  // MÓDULO CUMPLEAÑOS (DÍA / MES / AÑO OPCIONAL + EDAD)
   // ============================================================
   function getNextBirthdayInfo(isoDate) {
     const parts = String(isoDate || '').slice(0, 10).split('-').map(Number);
     if (parts.length !== 3 || !parts[1] || !parts[2]) return null;
-    const [, mm, dd] = parts;
+    const [yyyy, mm, dd] = parts;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let next = new Date(today.getFullYear(), mm - 1, dd);
     if (next < today) next = new Date(today.getFullYear() + 1, mm - 1, dd);
     const diffDays = Math.round((next - today) / 86400000);
     const monthNames = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const hasYear = yyyy && yyyy !== 2000;
+    const turningAge = hasYear ? (next.getFullYear() - yyyy) : null;
     return {
       diffDays,
-      label: `${String(dd).padStart(2, '0')} ${monthNames[mm - 1] || mm}`
+      hasYear,
+      turningAge,
+      label: hasYear
+        ? `${String(dd).padStart(2, '0')} ${monthNames[mm - 1] || mm} ${yyyy}`
+        : `${String(dd).padStart(2, '0')} ${monthNames[mm - 1] || mm}`
     };
   }
 
@@ -1850,11 +1856,16 @@
       if (j.info.diffDays === 0) badge = `<span class="tag tag-ok">🎉 ¡Hoy!</span>`;
       else if (j.info.diffDays === 1) badge = `<span class="tag tag-lim">Mañana</span>`;
       else if (j.info.diffDays <= 7) badge = `<span class="tag tag-sorp">En ${j.info.diffDays} días</span>`;
+
+      const ageLine = j.info.turningAge !== null
+        ? `<div class="kpi-sub" style="margin-top:3px;">${j.info.diffDays === 0 ? `¡Cumple ${j.info.turningAge} hoy!` : `Cumple ${j.info.turningAge} años`}</div>`
+        : '';
+
       return `
         <tr>
           <td><strong>${escapeHtml(j.nombre)}</strong></td>
           <td class="center"><strong>${escapeHtml(j.info.label)}</strong></td>
-          <td class="center">${badge}</td>
+          <td class="center">${badge}${ageLine}</td>
           <td class="center admin-inline">
             <button class="btn btn-danger btn-sm" onclick="clearCumpleanos('${escapeHtml(j.id)}')">🗑️</button>
           </td>
@@ -1917,7 +1928,7 @@
     document.getElementById('cumpleMes').value = '';
     document.getElementById('cumpleAnio').value = '';
     await loadFromSupabase();
-    alert(`✅ ¡Listo! Cumpleaños de ${target.nombre} guardado (${dia}/${mes}).`);
+    alert(`✅ ¡Listo! Cumpleaños de ${target.nombre} guardado (${dia}/${mes}${anio !== 2000 ? '/' + anio : ''}).`);
   }
 
   async function clearCumpleanos(jugId) {
